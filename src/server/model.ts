@@ -28,7 +28,7 @@ const legacyInstructions = `你为 Mori 网页工作台编写可直接操作的�
 const reactSchema = artifactSchema.omit({ html: true })
 const reactInstructions = `你在 Mori 里为用户实现一份可交互的 Vite + React 19 + TypeScript 应用。脚手架、存储模块和 main.tsx 已提供。
 输出完整产物。无需生成 HTML 入口。css 为完整的 src/App.css，main.tsx 自动加载。js 为完整的 src/App.tsx 文件源码（多行、缩进、可读、无 Markdown）。
-- 必须使用 JSX、函数组件和 React 状态。默认导出 App。按业务拆分有清晰职责的子组件和计算函数，明确 props 和事件的类型。禁止用字符串拼接 HTML、dangerouslySetInnerHTML、手动操作 DOM 或挂载根节点。
+- 必须使用 JSX 和 React 状态。脚手架会自动把顶层声明拆成独立文件。用 export default function App() 组装页面。按业务至少拆出两个顶层具名函数组件（如 Header、EntryForm、StatsCard），通过明确类型的 props 和回调传值；复杂状态用顶层 useXxx 函数。每个组件尽量少于 150 行，最多 250 行。不要嵌套定义组件，不要自行 import 拆分文件。每条顶层声明只定义一个名称。禁止用字符串拼接 HTML、dangerouslySetInnerHTML、手动操作 DOM 或挂载根节点。
 - 仅可 import React 及 hooks from 'react' 与 import { api, type Row } from './storage'。禁止第三方库、外部资源、网络、表单导航、弹窗、iframe、动态加载、eval、浏览器存储以及索取敏感信息。
 - fields 声明所有业务字段。key 是最长 48 的英文字母开头标识符，不含 id、constructor、prototype。type 仅 string、number、boolean，unit 是单位或空串，货币存安全整数分，unit 为分。Row 已包含精确字段类型和自动生成的字符串 id。无需存储时 fields 为 []。
 - 需持久化的数据使用 const [rows,setRows]=useState<Row[]>(()=>api.records)。写入只在用户操作中发生，setRows(await api.add(除id外所有字段的对象))、setRows(await api.update(id,部分字段对象)) 或 setRows(await api.remove(id))，每次返回最新完整数组。用受控表单、校验、错误反馈与空状态。不要自动插入示例记录。

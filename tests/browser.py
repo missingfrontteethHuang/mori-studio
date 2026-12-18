@@ -131,15 +131,51 @@ def standalone(page, archive):
     print('PASS · 导出包独立 HTTP 运行、空数据、两人平摊与本地持久化')
 
 
+def interrupted(page):
+    # Keep cancellation, first-run failure and reload independent of the mock server's quota.
+    calls = []
+    def offline(route):
+        if route.request.method != 'POST':
+            return route.continue_()
+        calls.append(route.request.url)
+        route.fulfill(status=503, json={'message': '暂时离线'})
+    page.route('**/api/generate', offline)
+    page.set_viewport_size(PHONE)
+    visit(page)
+    page.get_by_label('描述应用需求').fill('保留我的草稿')
+    button(page, '开始生成').click()
+    expect(page.locator('.conversation .error')).to_contain_text('暂时离线')
+    expect(page).to_have_url(re.compile(r'/#[0-9a-f-]{36}$'))
+    first_url = page.url
+    page.reload(wait_until='networkidle')
+    expect(page.get_by_label('描述应用需求')).to_have_value('保留我的草稿')
+    expect(page.locator('.conversation .error')).to_contain_text('中断')
+    assert len(calls) == 1
+    button(page, '开始生成').click()
+    expect(page.locator('.conversation .error')).to_contain_text('暂时离线')
+    expect(page).to_have_url(first_url)
+    assert len(calls) == 2
+    button(page, '新建项目').click()
+    expect(page).to_have_url(BASE)
+    page.unroute('**/api/generate', offline)
+    page.set_viewport_size(DESKTOP)
+    print('PASS · 手机首版失败、刷新保留需求、没有自动调用模型、重试沿用地址')
+
+
 def simulated(page):
     visit(page)
     page.get_by_label('描述应用需求').fill('计数器')
     button(page, '开始生成').click()
-    expect(page.locator('.progress pre')).to_be_visible()
+    expect(page).to_have_url(re.compile(r'/#[0-9a-f-]{36}$'))
+    parent_url = page.url
+    expect(page.locator('.intro')).to_have_count(0)
+    expect(page.locator('.conversation .progress pre')).to_be_visible()
+    expect(page.locator('.first-preview')).to_be_visible()
+    page.screenshot(path=OUT / 'generating.png')
     frame = page.frame_locator('iframe:visible')
     expect(page.locator('iframe:visible')).to_have_attribute('sandbox', 'allow-scripts')
     expect(button(frame, '加一')).to_have_attribute('type', 'submit')
-    parent_url = page.url
+    expect(page).to_have_url(parent_url)
     parent_document = page.evaluate_handle('document')
     button(frame, '加一').click()
     expect(frame.locator('#count')).to_have_text('1')
@@ -181,6 +217,7 @@ if __name__ == '__main__':
             if config.get('model') != 'mock-stream-test':
                 raise RuntimeError('请先启动独立的本地模拟服务。')
             standalone(page, travel(page))
+            interrupted(page)
             simulated(page)
         finally:
             browser.close()

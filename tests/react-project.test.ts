@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { buildAppArchive } from '@/browser/export-app'
 import { reactProject } from '@/core/react-project'
 import { tripExample } from '@/core/trip-example'
+import { showcase } from '@/core/showcase'
 import type { Artifact } from '@/core/contracts'
 
 const app: Artifact = {
@@ -46,6 +47,28 @@ function unpack(artifact: Artifact) {
 }
 
 describe('React 工程导出', () => {
+  it('今日专注使用本地日期，每份示例独立保留两次生成的组件与数据格式', () => {
+    const example = showcase('focus', new Date(2026, 0, 3, 0, 1))
+    const [first, second] = example.versions
+    expect(example.records).toMatchObject([{ day: '2026-1-3', count: 2 }])
+    expect(example.active).toBe(second.id)
+    expect(second.parent).toBe(first.id)
+    expect(first.artifact.fields).toEqual(second.artifact.fields)
+    expect(first.engine).toBe('示例 · gpt-6.3-astra')
+    expect(first.artifact.js).not.toContain('累计专注时长')
+    const files = unpack(second.artifact)
+    expect(files['src/components/Metrics.tsx']).toContain('累计专注时长')
+    expect(files['src/lib/shared.tsx']).toContain('MINUTES_PER_SESSION = 25')
+    expect(Object.values(files).join('')).not.toContain('2026-1-3')
+    expect(showcase('focus').records[0].id).not.toBe(example.records[0].id)
+  })
+
+  it('旧版积分榜仍按 HTML 工程导出', () => {
+    const sample = showcase('score')
+    expect(sample.records.map((row) => row.points)).toEqual([7, 12, 10])
+    expect(unpack(sample.versions[1].artifact)['src/app.html']).toContain('总积分')
+  })
+
   it('分账样例明确标注为模板，每次独立创建项目，导出不带示例成员和账单', () => {
     const project = tripExample()
     const [first] = project.versions
@@ -78,7 +101,9 @@ describe('React 工程导出', () => {
       if (name !== 'src/storage.ts') expect(files[name]).toBe(preview[name])
     }
     expect(files['src/storage.ts']).not.toEqual(unpack(input)['src/storage.ts'])
-    expect(files['src/App.tsx']).toBe(app.js)
+    expect(files['src/App.tsx']).toContain("import { Title } from './components/Title'")
+    expect(files['src/components/Title.tsx']).toContain('export function Title')
+    expect(files['src/App.tsx']).not.toContain('function Title')
     expect(files['src/App.css']).toBe(app.css)
     expect(files['src/main.tsx']).toContain("import App from './App.tsx'")
     expect(files['src/main.tsx']).toContain("import './App.css'")

@@ -1,5 +1,6 @@
 import type { Artifact } from './contracts'
 import { mainSource, viteTemplate } from './vite-template'
+import { reactSources } from './react-modules'
 
 // The project view is deterministic. A newly downloaded archive gets a private data namespace.
 export function reactProject(artifact: Artifact, storageId = 'local'): Record<string, string> {
@@ -10,8 +11,7 @@ export function reactProject(artifact: Artifact, storageId = 'local'): Record<st
     .replaceAll('>', '&gt;')
     .replaceAll('%', '&#37;')
   return {
-    'src/App.tsx': js,
-    'src/App.css': css,
+    ...reactSources(js, css),
     'src/main.tsx': mainSource,
     'src/storage.ts': storageSource(fields, storageId),
     ...viteTemplate,
@@ -48,7 +48,8 @@ npm install
 npm run dev
 \`\`\`
 
-- 在 src/App.tsx 中修改 React 组件，在 src/App.css 中调整样式。src/main.tsx 负责挂载页面。
+- src/App.tsx 负责组装页面。按应用实际需要，组件、共享逻辑和自定义 Hook 分别放在 src/components、src/lib 和 src/hooks。src/main.tsx 负责挂载页面。
+- 在 src/App.css 中调整样式。较长的样式表会按规则顺序引入 src/styles 中的文件。
 - 运行 \`npm run typecheck\` 单独检查 TypeScript 类型。生成的代码可能需要补充或修正类型。
 - 运行 \`npm run build\` 使用 Vite 打包，运行 \`npm run preview\` 预览生产构建。可将 dist/ 部署到静态站点。请通过 HTTP 或 HTTPS 访问。
 

@@ -137,6 +137,56 @@ function Breakdown({ expenses, total, selected, select }: {
   </section>
 }
 
+function ExpenseList({ shown, people, filter, open }: {
+  shown: Row[]; people: Row[]; filter: string; open: (id: string) => void
+}) {
+  return (
+    <section className="details">
+      <h3>消费明细</h3>
+      {!shown.length && <p>{filter ? '暂无这类消费' : '还没有消费，点击「记一笔」开始记录。'}</p>}
+      {shown.map(item => <div className="row" key={item.id}>
+        <div><b>{item.name}</b>
+          <small>{item.category} · {people.find(p => p.id === item.payer)?.name} 垫付</small>
+        </div>
+        <b>{money(item.amount)}</b>
+        <button aria-label={'删除' + item.name} onClick={() => open(item.id)}><Icon name="delete" /></button>
+      </div>)}
+    </section>
+  )
+}
+
+function MemberList({ members, open }: {
+  members: ReturnType<typeof balances>; open: (id: string) => void
+}) {
+  return (
+    <aside className="card">
+      <div className="heading">
+        <h3>同行成员</h3><span>{members.length}</span>
+        <button onClick={() => open('添加成员')}><Icon name="person" /><span>添加成员</span></button>
+      </div>
+      {!members.length && <p>先添加同行成员，再记下第一笔费用。</p>}
+      {members.map(m => <div key={m.id} className="row">
+        <span className="avatar">{Array.from(m.name)[0]}</span>
+        <div><b>{m.name}</b><small>已付 {money(m.paid)}</small></div>
+        <b className={m.balance > 0 ? 'receive' : m.balance < 0 ? 'pay' : ''}>
+          {m.balance === 0 ? '已平衡' : (m.balance > 0 ? '应收 ' : '应付 ') + money(Math.abs(m.balance))}
+        </b>
+      </div>)}
+      <button className="settle" onClick={() => open('结算建议')}><Icon name="swap" /><span>查看结算建议</span></button>
+    </aside>
+  )
+}
+
+function Settlement({ plan }: { plan: ReturnType<typeof transfers> }) {
+  return <>
+    {!plan.length && <p>当前无需转账。</p>}
+    {plan.map(t => <div className="row" key={JSON.stringify([t.from, t.to])}>
+      <div>{t.from} → {t.to}</div><b>{money(t.value)}</b>
+    </div>)}
+    <p>费用由全员均摊，余下的分按加入顺序分配。</p>
+  </>
+}
+
 export default function App() {
   const [rows, setRows] = useState<Row[]>(api.records)
   const [filter, setFilter] = useState('')
@@ -209,33 +259,9 @@ export default function App() {
         <div className="subtotal">
           <span>{filter || '全部'} · {shown.length} 笔</span><b>小计 {money(sum(shown))}</b>
         </div>
-        <section className="details">
-          <h3>消费明细</h3>
-          {!shown.length && <p>{filter ? '暂无这类消费' : '还没有消费，点击「记一笔」开始记录。'}</p>}
-          {shown.map(item => <div className="row" key={item.id}>
-            <div><b>{item.name}</b>
-              <small>{item.category} · {people.find(p => p.id === item.payer)?.name} 垫付</small>
-            </div>
-            <b>{money(item.amount)}</b>
-            <button aria-label={'删除' + item.name} onClick={() => open(item.id)}><Icon name="delete" /></button>
-          </div>)}
-        </section>
+        <ExpenseList shown={shown} people={people} filter={filter} open={open} />
       </div>
-      <aside className="card">
-        <div className="heading">
-          <h3>同行成员</h3><span>{members.length}</span>
-          <button onClick={() => open('添加成员')}><Icon name="person" /><span>添加成员</span></button>
-        </div>
-        {!members.length && <p>先添加同行成员，再记下第一笔费用。</p>}
-        {members.map(m => <div key={m.id} className="row">
-          <span className="avatar">{Array.from(m.name)[0]}</span>
-          <div><b>{m.name}</b><small>已付 {money(m.paid)}</small></div>
-          <b className={m.balance > 0 ? 'receive' : m.balance < 0 ? 'pay' : ''}>
-            {m.balance === 0 ? '已平衡' : (m.balance > 0 ? '应收 ' : '应付 ') + money(Math.abs(m.balance))}
-          </b>
-        </div>)}
-        <button className="settle" onClick={() => open('结算建议')}><Icon name="swap" /><span>查看结算建议</span></button>
-      </aside>
+      <MemberList members={members} open={open} />
     </main>
     {dialog && <div className="shade" onKeyDown={e => e.key === 'Escape' && !saving && open()}>
       <form className="card" role="dialog" aria-modal="true" aria-labelledby="caption" onSubmit={save}>
@@ -243,11 +269,7 @@ export default function App() {
           <button type="button" aria-label="关闭" disabled={saving} onClick={() => open()}><Icon name="close" /></button>
         </div>
         {dialog === '结算建议' ? <>
-          {!plan.length && <p>当前无需转账。</p>}
-          {plan.map(t => <div className="row" key={JSON.stringify([t.from, t.to])}>
-            <div>{t.from} → {t.to}</div><b>{money(t.value)}</b>
-          </div>)}
-          <p>费用由全员均摊，余下的分按加入顺序分配。</p>
+          <Settlement plan={plan} />
         </> : <>
           {bill ? <p>确认删除「{bill.name}」{money(bill.amount)} 这笔消费吗？</p> : <>
             <label>{memberForm ? '成员姓名' : '消费项目'}

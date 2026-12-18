@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { structuredPatch } from 'diff'
 import type { Project, Version } from '@/core/contracts'
 import { isReactArtifact } from '@/core/react-format'
+import { reactProject } from '@/core/react-project'
 import { FileDiff } from 'lucide-react'
 
 export default function Compare({ project, version }: { project: Project; version: Version }) {
@@ -10,15 +11,21 @@ export default function Compare({ project, version }: { project: Project; versio
   )
   const base = project.versions.find((v) => v.id === against)!
   const patches = useMemo(() => {
-    return (['html', 'css', 'js', 'fields'] as const).flatMap((key) => {
-      const source = (v: Version) =>
-        key === 'fields' ? JSON.stringify(v.artifact.fields, null, 2) : v.artifact[key]
-      const before = source(base),
-        after = source(version)
+    const sources = ({ artifact: a }: Version): Record<string, string> =>
+      isReactArtifact(a)
+        ? reactProject(a)
+        : {
+            'app.html': a.html,
+            'app.css': a.css,
+            'app.js': a.js,
+            字段定义: JSON.stringify(a.fields, null, 2),
+          }
+    const left = sources(base)
+    const right = sources(version)
+    return [...new Set([...Object.keys(left), ...Object.keys(right)])].flatMap((name) => {
+      const before = left[name] ?? ''
+      const after = right[name] ?? ''
       if (before === after) return []
-      const name = isReactArtifact(version.artifact)
-        ? { html: 'index.html', css: 'src/App.css', js: 'src/App.tsx', fields: '字段定义' }[key]
-        : { html: 'app.html', css: 'app.css', js: 'app.js', fields: '字段定义' }[key]
       const patch = structuredPatch(name, name, before, after, undefined, undefined, {
         context: 2,
         maxEditLength: 2000,

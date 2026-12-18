@@ -16,6 +16,7 @@ import type { ElementTarget, RunStep, Artifact } from '@/core/contracts'
 import { isReactArtifact } from '@/core/react-format'
 import { createSandbox, SandboxError, type Sandbox, type SelectionStyle } from './sandbox'
 import { projects, removeProject, saveProject } from './projects'
+import { readPending, storePending, type PendingProject } from './pending-project'
 
 type Service = { enabled: boolean; model: string | null; reason?: string }
 const localName = '本地规则'
@@ -36,6 +37,7 @@ export function useStudio() {
   const job = useRef<AbortController | null>(null)
   const writing = useRef<Promise<void>>(Promise.resolve())
   const [project, setProject] = useState<Project | null>(null)
+  const [pending, setPending] = useState<PendingProject | null>(null)
   const [list, setList] = useState<Project[]>([])
   const [error, setError] = useState('')
   const [prompt, setPrompt] = useState('')
@@ -85,6 +87,10 @@ export function useStudio() {
   }, [inspecting, target])
 
   function select(value: Project | null) {
+    if (pending) {
+      setPending(null)
+      storePending(null)
+    }
     current.current = value
     setProject(value)
     remember(value?.id ?? null)
@@ -191,14 +197,13 @@ export function useStudio() {
         prompt: description,
         artifact: validateArtifact(artifact),
       }
-      const file =
-        action === '修改文字'
-          ? isReactArtifact(artifact)
-            ? 'src/App.tsx'
-            : 'app.html'
-          : isReactArtifact(artifact)
-            ? 'src/App.css'
-            : 'app.css'
+      const file = isReactArtifact(artifact)
+        ? (await import('@/core/react-modules'))
+            .changedSources(activeVersion(p).artifact, artifact)
+            .join(' · ')
+        : action === '修改文字'
+          ? 'app.html'
+          : 'app.css'
       await swap({ ...p, active: version.id, versions: [...p.versions, version] }, true, signal, () => {
         version.log = {
           elapsed: Math.round(performance.now() - started),
@@ -240,6 +245,14 @@ export function useStudio() {
       const start = current.current
       const base = start ? activeVersion(start).artifact : null
       if (mode === 'cloud' && !service.enabled) throw new Error(service.reason || '当前模型服务未启用。')
+      const projectId = start?.id ?? pending?.id ?? id()
+      if (!start) {
+        const draft = { id: projectId, mode, prompt: text }
+        remember(projectId)
+        storePending(draft)
+        setPending(draft)
+        setScreen(window.matchMedia('(max-width:740px)').matches ? 'chat' : 'preview')
+      }
       setBuilding(true)
       const started = performance.now()
       const log: RunStep[] = []
@@ -282,18 +295,14 @@ export function useStudio() {
           result = validateArtifact(base ? carryEdits(base, local) : local)
         }
         setDraft(null)
-        const files = (
-          [
-            ['html', isReactArtifact(result) ? 'index.html' : 'HTML'],
-            ['css', isReactArtifact(result) ? 'App.css' : 'CSS'],
-            ['js', isReactArtifact(result) ? 'App.tsx' : 'JS'],
-          ] as const
-        )
-          .filter(([key]) => result[key] !== base?.[key] && !!(result[key] || base?.[key]))
-          .map(([, name]) => name)
+        const files = isReactArtifact(result)
+          ? (await import('@/core/react-modules')).changedSources(base, result)
+          : (['html', 'css', 'js'] as const)
+              .filter((key) => result[key] !== base?.[key] && !!(result[key] || base?.[key]))
+              .map((key) => key.toUpperCase())
         note(
           input.repair ? '收到修复结果' : base ? '对比版本代码' : '生成应用代码',
-          files.join(' · ') || '代码未变化',
+          files.length > 2 ? files.length + ' 个文件' : files.join(' · ') || '代码未变化',
         )
         note('检查代码结构与字段', result.fields.length + ' 个字段')
         return result
@@ -313,7 +322,7 @@ export function useStudio() {
           artifact,
         }
         const next: Project = {
-          id: p?.id ?? id(),
+          id: projectId,
           revised: p?.revised ?? 0,
           updated: Date.now(),
           active: version.id,
@@ -331,6 +340,8 @@ export function useStudio() {
               ...(target ? { target } : {}),
             }
           })
+          setPending(null)
+          storePending(null)
           setPrompt('')
           return
         } catch (e) {
@@ -359,19 +370,29 @@ export function useStudio() {
       setMode(allowCloud ? activeVersion(next).mode : 'local')
     })
   }
-  function openExample(kind: 'trip' | 'score' = 'score') {
+  function openExample(kind: 'trip' | 'score' | 'focus') {
     if (!ready || current.current) return
     return task(async (signal) => {
       setStage('正在打开示例')
       const sample =
         kind === 'trip'
           ? (await import('@/core/trip-example')).tripExample()
-          : (await import('@/core/showcase')).showcase()
+          : (await import('@/core/showcase')).showcase(kind)
       await swap(sample, true, signal)
       setMode(service.enabled ? 'cloud' : 'local')
       setPrompt('')
     })
   }
+  // Consume the public example link once. Subsequent refreshes restore the local copy by ID.
+  useEffect(() => {
+    if (!ready || location.hash) return
+    const example = new URLSearchParams(location.search).get('example')
+    if (example === 'focus' || example === 'trip') {
+      history.replaceState(null, '', location.pathname)
+      void openExample(example)
+    }
+  }, [ready])
+
   function home() {
     if (job.current || saving) return
     active.current?.destroy()
@@ -411,6 +432,16 @@ export function useStudio() {
       setReady(true)
       const initial = items?.find((p) => p.id === location.hash.slice(1))
       if (initial) void open(initial, undefined, config.enabled)
+      else {
+        const draft = readPending(location.hash.slice(1))
+        if (draft) {
+          setPending(draft)
+          setPrompt(draft.prompt)
+          setMode(draft.mode)
+          setScreen('chat')
+          setError('上次生成已中断，需求已保留。确认后可重新生成。')
+        }
+      }
     })
     return () => {
       closed = true
@@ -420,6 +451,7 @@ export function useStudio() {
   }, [])
   return {
     project,
+    pending,
     list,
     host,
     open,

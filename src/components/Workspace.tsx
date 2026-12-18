@@ -9,69 +9,30 @@ import {
   Smartphone,
   RefreshCw,
   Check,
-  Copy,
   MessageSquare,
   Maximize,
   Minimize,
   RotateCcw,
   ChevronRight,
   SquareCode,
-  FileCode2,
 } from 'lucide-react'
-import { activeVersion, type Artifact, type Version } from '@/core/contracts'
+import { activeVersion, type Version } from '@/core/contracts'
 import type { Studio } from '@/browser/use-studio'
 import dynamic from 'next/dynamic'
 import { Progress, RunSummary } from './Progress'
 import { Composer, ErrorNotice } from './Composer'
 import { isReactArtifact } from '@/core/react-format'
-import { reactProject } from '@/core/react-project'
+import { FirstPreview } from './FirstPreview'
 import { VisualTools, EditGuidance } from './VisualTools'
 
 const Compare = dynamic(() => import('./Compare'), {
   loading: () => <p className="empty">正在对比版本…</p>,
 })
 
-function Code({ artifact }: { artifact: Artifact }) {
-  const files: Record<string, string> = isReactArtifact(artifact)
-    ? reactProject(artifact)
-    : { 'app.html': artifact.html, 'app.css': artifact.css, 'app.js': artifact.js }
-  const [selected, select] = useState(Object.keys(files)[0])
-  const file = selected in files ? selected : Object.keys(files)[0]
-  const [label, setLabel] = useState('复制')
-  const block = useRef<HTMLElement>(null)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(files[file])
-      setLabel('已复制')
-    } catch {
-      const sel = window.getSelection()
-      if (sel && block.current) sel.selectAllChildren(block.current)
-      setLabel('请手动复制')
-    }
-    setTimeout(() => setLabel('复制'), 1700)
-  }
-  return (
-    <div className="source">
-      <div className="files">
-        <div className="file-list">
-          {Object.keys(files).map((key) => (
-            <button key={key} className={file === key ? 'selected' : ''} onClick={() => select(key)}>
-              <FileCode2 size={14} />
-              {key.replace(/^src\//, '')}
-            </button>
-          ))}
-        </div>
-        <button className="copy" aria-label={label} onClick={copy}>
-          {label === '已复制' ? <Check size={15} /> : <Copy size={15} />}
-          <span>{label}</span>
-        </button>
-      </div>
-      <pre key={file}>
-        <code ref={block}>{files[file] || '此文件为空'}</code>
-      </pre>
-    </div>
-  )
-}
+const Code = dynamic(() => import('./CodeExplorer'), {
+  loading: () => <p className="empty">正在读取项目文件…</p>,
+})
+
 function suggestion(v: Version) {
   const a = v.artifact
   if (a.html.includes('data-kind="split"'))
@@ -151,7 +112,10 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
         : ''
 
   return (
-    <main className={'workspace ' + (zoom ? 'zoom ' : '') + 'view-' + s.screen} hidden={!p}>
+    <main
+      className={'workspace ' + (zoom ? 'zoom ' : '') + 'view-' + s.screen}
+      hidden={!p && !s.pending}
+    >
       <div className="mobile-tabs">
         <button
           className={s.screen === 'chat' ? 'selected' : ''}
@@ -171,6 +135,7 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
           预览
         </button>
         <button
+          disabled={!v}
           className={code ? 'selected' : ''}
           onClick={() => {
             s.inspect(false)
@@ -182,17 +147,17 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
         </button>
         {tabsCompare}
       </div>
-      {v && p && (
+      {(p || s.pending) && (
         <aside className="conversation">
           <div className="chat-heading">
             <b>项目对话</b>
-            <button onClick={history}>
+            <button disabled={!p} onClick={history}>
               <History size={15} />
               版本历史
             </button>
           </div>
           <div className="thread" ref={log}>
-            {p.versions.map((item, i) => {
+            {p?.versions.map((item, i) => {
               const selected = item.id === p.active
               const parent = p.versions.findIndex((v) => v.id === item.parent)
               return (
@@ -222,9 +187,19 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
                 </div>
               )
             })}
+            {s.pending && (
+              <div className="exchange">
+                <div className="bubble">{s.pending.prompt}</div>
+                <div className="bot">
+                  <i className="logo" /> Mori
+                  <span>{s.pending.mode === 'cloud' ? s.service.model || 'AI' : '本地规则'}</span>
+                </div>
+                {s.building ? <Progress studio={s} /> : <p>需求已保留，可修改后重新生成。</p>}
+              </div>
+            )}
           </div>
           <div className="bottom-chat">
-            <Progress studio={s} />
+            {!s.pending && <Progress studio={s} />}
             <ErrorNotice studio={s} />
             {!s.prompt && !s.stage && sample && (
               <button className="suggest" onClick={() => s.setPrompt(sample)}>
@@ -247,6 +222,7 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
               预览
             </button>
             <button
+              disabled={!v}
               className={code ? 'selected' : ''}
               onClick={() => {
                 s.inspect(false)
@@ -259,7 +235,7 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
             {tabsCompare}
           </div>
           <div className="tools">
-            {!code && !compare && (
+            {v && !code && !compare && (
               <>
                 <button
                   className={!phone ? 'lit' : ''}
@@ -291,7 +267,7 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
             <button
               className="export"
               onClick={download}
-              disabled={exporting}
+              disabled={!v || exporting}
               aria-label="导出应用"
               title={
                 v && isReactArtifact(v.artifact)
@@ -313,10 +289,11 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
         </div>
         <div className={'canvas ' + (phone ? 'phone ' : '') + (code || compare ? 'invisible' : '')}>
           <div className="viewport" ref={s.host} />
+          {s.pending && !p && <FirstPreview studio={s} />}
           {v && !code && !compare && <VisualTools key={v.id} studio={s} editInChat={editInChat} />}
         </div>
         {compare && canCompare && v && <Compare key={v.id} project={p} version={v} />}
-        {code && v && <Code artifact={v.artifact} />}
+        {code && v && <Code key={p?.id} artifact={v.artifact} />}
         {p &&
           (s.inspecting ? (
             <EditGuidance studio={s} />

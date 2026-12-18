@@ -14,7 +14,6 @@ import {
 import { activeVersion } from '@/core/contracts'
 import { useStudio } from '@/browser/use-studio'
 import { Composer, ErrorNotice } from '@/components/Composer'
-import { Progress } from '@/components/Progress'
 import { Workspace } from '@/components/Workspace'
 
 const date = (time: number) =>
@@ -29,6 +28,7 @@ type Panel = keyof typeof panels
 export default function Page() {
   const s = useStudio()
   const p = s.project
+  const editing = !!(p || s.pending)
   const [panel, setPanel] = useState<Panel>('projects')
   const [removing, setRemoving] = useState('')
   const modal = useRef<HTMLDialogElement>(null)
@@ -39,10 +39,10 @@ export default function Page() {
     modal.current?.showModal()
   }
   useEffect(() => {
-    if (s.error && p && window.matchMedia('(max-width: 740px)').matches) s.setScreen('chat')
-  }, [s.error, p, s.setScreen])
+    if (s.error && editing && window.matchMedia('(max-width: 740px)').matches) s.setScreen('chat')
+  }, [s.error, editing, s.setScreen])
   return (
-    <div className={p ? 'editor' : 'home'}>
+    <div className={editing ? 'editor' : 'home'}>
       <header className="top">
         <button
           className="brand"
@@ -53,9 +53,9 @@ export default function Page() {
           <i className="logo" />
           Mori
         </button>
-        {p && <span className="title">{activeVersion(p).artifact.title}</span>}
+        {editing && <span className="title">{p ? activeVersion(p).artifact.title : '新项目'}</span>}
         <nav>
-          {p && (
+          {editing && (
             <button
               onClick={s.home}
               disabled={!!s.stage || s.saving}
@@ -75,7 +75,7 @@ export default function Page() {
           </button>
         </nav>
       </header>
-      {!p && (
+      {!editing && (
         <main className="intro">
           <h1>
             把想法变成
@@ -88,15 +88,14 @@ export default function Page() {
           </h1>
           <p>用一句话生成应用，在预览里直接编辑组件和文字</p>
           <Composer studio={s} />
-          <Progress studio={s} />
           <ErrorNotice studio={s} />
           {!s.stage && (
             <div className="example-row">
               <button className="try-example" disabled={!s.ready} onClick={() => s.openExample('trip')}>
                 <Layers size={16} /> 体验 React 编辑 · 旅伴分账 <ArrowUpRight size={14} />
               </button>
-              <button className="try-example" disabled={!s.ready} onClick={() => s.openExample()}>
-                <CirclePlay size={16} /> 体验 AI 生成示例 · 羽毛球积分榜 <ArrowUpRight size={14} />
+              <button className="try-example" disabled={!s.ready} onClick={() => s.openExample('focus')}>
+                <CirclePlay size={16} /> 体验 AI 生成示例 · 今日专注 <ArrowUpRight size={14} />
               </button>
             </div>
           )}
@@ -123,9 +122,21 @@ export default function Page() {
               <h3>从一句话开始</h3>
               <p>选择一个示例，或直接输入需求，按回车生成。用 Shift + 回车换行。</p>
               <p>
-                「旅伴分账」是可直接编辑的 React 模板。「羽毛球积分榜」保留旧版 AI
-                生成的两份快照。打开示例均不调用模型。
+                「旅伴分账」是可编辑的 React 模板。「今日专注」保留了 gpt-6.3-astra
+                实际生成的两个版本，附带今天的两次示例记录。打开示例不会调用模型。
               </p>
+              {!editing && (
+                <button
+                  className="try-example"
+                  disabled={!s.ready || !!s.stage}
+                  onClick={() => {
+                    close()
+                    void s.openExample('score')
+                  }}
+                >
+                  <CirclePlay size={16} /> 体验旧版 HTML 示例 · 羽毛球积分榜 <ArrowUpRight size={14} />
+                </button>
+              )}
               <h3>选择生成方式</h3>
               <p>
                 本地规则支持旅行分账、记账、清单、习惯打卡和计时器。可继续修改标题、主色或增添筛选等功能。

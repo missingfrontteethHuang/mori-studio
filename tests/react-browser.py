@@ -53,8 +53,22 @@ with sync_playwright() as pw:
             expect(page.locator('.changes h3')).to_have_text(['src/App.css'])
             btn('代码').click()
             expect(page.locator('.source code')).to_contain_text('周末旅行')
+            if width<700: btn('展开文件目录').click()
+            btn('components').click()
+            expect(btn('Breakdown.tsx')).not_to_be_visible()
+            btn('components').click()
+            btn('Breakdown.tsx').click()
+            expect(page.locator('.source code')).to_contain_text('export function Breakdown')
+            if width<700: btn('展开文件目录').click()
+            page.get_by_role('searchbox',name='搜索文件').fill('package')
+            expect(btn('Breakdown.tsx')).not_to_be_visible()
             btn('package.json').click()
             expect(page.locator('.source code')).to_contain_text('vite build')
+            if width>700:
+                page.get_by_role('searchbox',name='搜索文件').fill('')
+                page.screenshot(path=out/'tree.png')
+            btn('关闭 package.json').click()
+            expect(page.locator('.source code')).to_contain_text('export function Breakdown')
             btn('预览').click()
             if width>700:
                 with page.expect_download() as item:
@@ -64,6 +78,9 @@ with sync_playwright() as pw:
                 with ZipFile(file) as zip:
                     assert zip.testzip() is None
                     assert '周末旅行' in zip.read('src/App.tsx').decode()
+                    assert 'export function ExpenseList' in zip.read('src/components/ExpenseList.tsx').decode()
+                    assert 'src/components/Settlement.tsx' in zip.namelist()
+                    assert all(len(zip.read(file).splitlines())<=300 for file in zip.namelist())
                     assert '28px !important' in zip.read('src/App.css').decode()
                     assert '洱海边的晚餐' not in zip.read('src/App.tsx').decode()
                 page.locator('.version').first.click()
@@ -71,8 +88,45 @@ with sync_playwright() as pw:
                 page.locator('.version').last.click()
                 expect(heading).to_have_text('周末旅行')
                 expect(frame.locator('body')).to_contain_text('3,680.00')
+                btn('修改文字').click()
+                frame.get_by_role('heading',name='消费明细').click()
+                edit.fill('我的账单')
+                edit.press('Enter')
+                expect(frame.get_by_role('heading',name='我的账单')).to_be_visible()
+                btn('对比').click()
+                expect(page.locator('.changes h3')).to_have_text(['src/components/ExpenseList.tsx'])
+                expect(page.locator('.changes')).to_contain_text('我的账单')
             assert not posts
             print('PASS',width,'inline edit, preview, CSS, versions, code, records, no POST')
+            # Public links create editable local copies. Refresh must reopen the same project.
+            page.goto(base+'?example=focus',wait_until='networkidle')
+            expect(frame.locator('h1')).to_have_text('今日专注')
+            expect(frame.locator('.duration strong')).to_have_text('50')
+            focus_url=page.url
+            assert '#' in focus_url and '?example=' not in focus_url
+            frame.get_by_role('button',name='完成一次').click()
+            expect(frame.locator('.duration strong')).to_have_text('75')
+            page.reload(wait_until='networkidle')
+            assert page.url==focus_url
+            expect(frame.locator('.duration strong')).to_have_text('75')
+            if width>700:
+                page.locator('.version').first.click()
+                expect(frame.locator('.duration')).to_have_count(0)
+                expect(frame.locator('.count strong')).to_have_text('3')
+                page.locator('.version').last.click()
+                expect(frame.locator('.duration strong')).to_have_text('75')
+                btn('新建项目').click()
+                page.get_by_role('button',name='体验 AI 生成示例 · 今日专注').click()
+                expect(frame.locator('.duration strong')).to_have_text('50')
+                assert page.url!=focus_url
+                btn('新建项目').click()
+                btn('使用指南').click()
+                page.get_by_role('button',name='体验旧版 HTML 示例').click()
+                expect(frame.locator('body')).to_contain_text('29')
+            page.goto(base+'?example=trip',wait_until='networkidle')
+            expect(heading).to_have_text('大理漫游记')
+            assert not posts
+            print('PASS',width,'example links, focus count, reload, no POST')
         except Exception:
             print(page.locator('body').aria_snapshot()[-950:])
             page.screenshot(path=out/f'fail-{width}.png')

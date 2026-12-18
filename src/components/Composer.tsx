@@ -82,10 +82,10 @@ export function Composer({ studio: s, small = false }: { studio: Studio; small?:
           </div>
         )}
         <textarea
-          aria-label={small ? '描述修改需求' : '描述应用需求'}
+          aria-label={small && !s.pending ? '描述修改需求' : '描述应用需求'}
           ref={input}
           disabled={busy}
-          value={s.prompt}
+          value={s.pending && busy ? '' : s.prompt}
           maxLength={800}
           onChange={(e) => {
             s.setPrompt(e.target.value)
@@ -98,11 +98,13 @@ export function Composer({ studio: s, small = false }: { studio: Studio; small?:
             }
           }}
           placeholder={
-            s.target
-              ? '描述要对所选元素做的修改…'
-              : small
-                ? '告诉 Mori 你想修改什么…'
-                : '描述你的想法，比如「帮我做一个旅行清单」'
+            s.pending && busy
+              ? '应用生成后，可以继续提出修改…'
+              : s.target
+                ? '描述要对所选元素做的修改…'
+                : small
+                  ? '告诉 Mori 你想修改什么…'
+                  : '描述你的想法，比如「帮我做一个旅行清单」'
           }
         />
         <div className="input-tools">
@@ -165,8 +167,8 @@ export function Composer({ studio: s, small = false }: { studio: Studio; small?:
             ) : null}
             <button
               className="send"
-              title={busy ? '停止生成' : small ? '提交修改' : '开始生成'}
-              aria-label={busy ? '停止生成' : small ? '提交修改' : '开始生成'}
+              title={busy ? '停止生成' : small && !s.pending ? '提交修改' : '开始生成'}
+              aria-label={busy ? '停止生成' : small && !s.pending ? '提交修改' : '开始生成'}
               disabled={busy ? !canCancel : !s.prompt.trim() || !s.ready || s.inspecting}
               onClick={() => (busy ? s.cancel() : s.generate())}
             >

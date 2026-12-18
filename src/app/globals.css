@@ -94,8 +94,7 @@ p {
 .status span,
 .modal-head,
 .chat-heading,
-.bot,
-.files {
+.bot {
   display: flex;
   align-items: center;
 }
@@ -409,7 +408,6 @@ body:has(#nl-badge-frame) .status {
 }
 .conversation,
 .pane,
-.source,
 .bottom-chat {
   display: flex;
   flex-direction: column;
@@ -646,42 +644,6 @@ body:has(#nl-badge-frame) .status {
   margin: 0;
   border-radius: 0;
 }
-.source {
-  flex: 1;
-  background: #1c2723;
-  color: #e4f0e9;
-}
-.files {
-  flex: none;
-  background: #23322c;
-  padding: 6px 12px 0;
-  gap: 5px;
-  color: #b7c6bd;
-}
-.files button {
-  padding: 9px 10px;
-  font: 13px/1.5 monospace;
-  border-radius: 6px 6px 0 0;
-}
-.files .selected {
-  background: #1c2723;
-  color: #ecfff5;
-}
-.files .copy {
-  margin-left: auto;
-}
-.source pre {
-  margin: 0;
-  flex: 1;
-  padding: 20px;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font:
-    13px/1.8 ui-monospace,
-    monospace;
-  tab-size: 2;
-}
 dialog {
   width: min(456px, 94%);
   padding: 0;
@@ -899,17 +861,6 @@ dialog p {
     justify-content: flex-end;
   }
 
-  .files {
-    padding-inline: 6px;
-    gap: 0;
-  }
-  .files button {
-    padding: 9px 7px;
-    font-size: 12px;
-  }
-  .copy span {
-    display: none;
-  }
   .tools [aria-label='手机视图'],
   .tools [aria-label='桌面视图'],
   .tools i {
@@ -1037,11 +988,6 @@ dialog p {
   background: #fff;
   padding: 12px 16px;
   text-align: left;
-}
-.intro .progress {
-  margin: 14px auto 0;
-  max-width: 540px;
-  box-shadow: 0 8px 34px #1d33231a;
 }
 .progress pre {
   margin: 9px 0 0;
@@ -1273,21 +1219,4 @@ dialog p {
 .example-row .try-example {
   margin: 0;
 }
-.file-list {
-  display: flex;
-  flex: 1;
-  overflow-x: auto;
-  gap: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: #526d61 transparent;
-}
-.file-list button {
-  white-space: nowrap;
-  flex: none;
-}
-.files {
-  min-width: 0;
-}
-.files .copy {
-  flex: none;
-}
+.workspace button:disabled:not(.now) { opacity:0.55 }
