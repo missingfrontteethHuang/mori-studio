@@ -61,6 +61,7 @@ beforeEach(() => {
     ),
   )
   vi.stubEnv('MORI_NETLIFY', '1')
+  vi.stubEnv('MORI_PUBLIC_ORIGIN', undefined)
   vi.stubEnv('RATE_LIMIT_SALT', 'test-salt')
   vi.stubEnv('VERCEL', '')
   vi.stubEnv('UPSTASH_REDIS_REST_URL', '')

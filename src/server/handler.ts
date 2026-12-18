@@ -1,6 +1,7 @@
 import { requestSchema, validateArtifact, type GenerateRequest } from '@/core/contracts'
 import { generate, ModelError } from '@/server/model'
 import { quotaConfigured, reserve } from '@/server/quota'
+import { matchesNodeOrigin } from '@/server/node-quota'
 
 const MAX_BYTES = 96 * 1024
 
@@ -98,7 +99,12 @@ export async function handleGeneration(
   const url = new URL(request.url)
   const host = request.headers.get('host') || url.host
   const protocol = process.env.VERCEL ? 'https:' : url.protocol
-  if (request.headers.get('origin') !== `${protocol}//${host}`) {
+  const publicOrigin = process.env.MORI_PUBLIC_ORIGIN
+  const sameOrigin =
+    publicOrigin === undefined
+      ? request.headers.get('origin') === `${protocol}//${host}`
+      : matchesNodeOrigin(request, publicOrigin)
+  if (!sameOrigin) {
     return fail(403, 'origin', '请从当前站点发起生成请求。')
   }
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {

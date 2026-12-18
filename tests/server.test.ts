@@ -39,6 +39,7 @@ beforeEach(() => {
   vi.stubEnv('OPENAI_MODEL', 'test-model')
   vi.stubEnv('VERCEL', '')
   vi.stubEnv('MORI_NETLIFY', '')
+  vi.stubEnv('MORI_PUBLIC_ORIGIN', undefined)
   vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
 })
 afterEach(() => {

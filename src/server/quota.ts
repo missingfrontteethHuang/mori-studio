@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { Redis } from '@upstash/redis'
 import { reserveBlobQuota } from './blob-quota'
+import { matchesNodeOrigin, reserveNodeQuota } from './node-quota'
 
 const WINDOW = 10 * 60
 const DAY = 24 * 60 * 60
@@ -31,6 +32,8 @@ function isLoopback(request: Request) {
 }
 
 export function quotaConfigured(request: Request) {
+  const origin = process.env.MORI_PUBLIC_ORIGIN
+  if (origin !== undefined) return matchesNodeOrigin(request, origin)
   if (process.env.MORI_NETLIFY === '1') return Boolean(process.env.RATE_LIMIT_SALT?.trim())
   return (
     isLoopback(request) ||
@@ -52,16 +55,13 @@ export async function reserve(request: Request) {
   const windowWait = WINDOW - (now % WINDOW)
   const dayWait = DAY - (now % DAY)
 
-  if (process.env.MORI_NETLIFY === '1') {
-    return reserveBlobQuota(request, {
-      day,
-      window,
-      dayWait,
-      windowWait,
-      perWindow: PER_WINDOW,
-      perDay: PER_DAY,
-    })
+  const limits = { day, window, dayWait, windowWait, perWindow: PER_WINDOW, perDay: PER_DAY }
+  const origin = process.env.MORI_PUBLIC_ORIGIN
+  if (origin !== undefined) {
+    if (!matchesNodeOrigin(request, origin)) throw new Error('Invalid public origin')
+    return reserveNodeQuota(origin, limits)
   }
+  if (process.env.MORI_NETLIFY === '1') return reserveBlobQuota(request, limits)
 
   if (isLoopback(request)) {
     if (day !== local.day) local = { window, day, total: 0, hits: 0 }
