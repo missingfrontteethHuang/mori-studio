@@ -43,7 +43,8 @@ afterEach(() => {
 describe('单实例公网限流', () => {
   it('允许 HTTPS 代理保留原始 Host，查询配置时不写入磁盘', async () => {
     const query = new Request(local, { headers: { host } })
-    expect(await GET(query).json()).toMatchObject({ enabled: true })
+    vi.stubEnv('OPENAI_MODEL', 'ignored-model')
+    expect(await GET(query).json()).toMatchObject({ enabled: true, model: 'gpt-6.3-astra' })
     expect(readdirSync(dir)).toEqual([])
     const result = await handleGeneration(request(), async () => new Response(null, { status: 202 }))
     expect(result.status).toBe(202)

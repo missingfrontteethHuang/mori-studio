@@ -12,7 +12,12 @@ function configuration(request: Request) {
   if (!quotaConfigured(request)) {
     return { enabled: false, model: null, reason: '公开访问需要先配置共享限流。' }
   }
-  return { enabled: true, model: process.env.OPENAI_MODEL?.trim() || 'gpt-6.2-sol' }
+  return {
+    enabled: true,
+    model: process.env.MORI_PUBLIC_ORIGIN
+      ? 'gpt-6.3-astra'
+      : process.env.OPENAI_MODEL?.trim() || 'gpt-6.3-astra',
+  }
 }
 
 function json(body: object, status = 200, retryAfter?: number) {

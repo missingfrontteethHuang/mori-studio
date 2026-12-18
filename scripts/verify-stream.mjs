@@ -19,7 +19,6 @@ function counter({ prompt, repair }) {
     title: '计数器',
     summary: reset ? '修复了启动错误，新增清零按钮。' : '点击加一，计数自动保存在此浏览器。',
     fields: [{ key: 'count', type: 'number', unit: '次' }],
-    html: '<div id="root" data-mori-react="1"></div>',
     css: `body { font: 16px system-ui; text-align: center; color: #2a2754; background: #f6f5ff }
 main { margin: 12vh auto 0; padding: 24px }
 small { color: #6e678e }

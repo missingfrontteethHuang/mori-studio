@@ -122,6 +122,27 @@ describe('generation API', () => {
     expect(res.headers.get('cache-control')).toBe('no-store')
   })
 
+  it('requests TSX without an HTML literal and injects only the trusted entrypoint', async () => {
+    vi.stubEnv('OPENAI_MODEL', undefined)
+    const react = {
+      title: '计数',
+      summary: '测试',
+      fields: [],
+      css: 'main{color:red}',
+      js: 'export default function App(){return <main>测试</main>}',
+    }
+    vi.mocked(fetch).mockResolvedValueOnce(
+      mockModel({ type: 'output_text', text: JSON.stringify(react) }),
+    )
+    const result = await (await POST(request({ ...input, base: null }))).json()
+    expect(result.artifact.html).toBe('<div id="root" data-mori-react="1"></div>')
+    expect(result.artifact.js).toContain('export default function App()')
+    const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))
+    expect(body.model).toBe('gpt-6.3-astra')
+    expect(body.text.format.schema.properties).not.toHaveProperty('html')
+    expect(body.instructions).toContain('App.tsx')
+  })
+
   it('forwards only provider-reported token counts, including zero', async () => {
     const content = { type: 'output_text', text: JSON.stringify(sample) }
     vi.mocked(fetch)
@@ -293,7 +314,7 @@ describe('streamed generation', () => {
     const response = await POST(streamRequest())
     return (await response.text()).trimEnd().split('\n\n').map(readEvent)
   }
-  it.each(['gpt-5-mini', 'gpt-6.2-sol'])(
+  it.each(['gpt-5-mini', 'gpt-6.3-astra'])(
     'uses the complete final response despite missing start and item events for %s',
     async (model) => {
       vi.stubEnv('OPENAI_MODEL', model)

@@ -1,4 +1,3 @@
-import { reactRoot } from '@/core/react-format'
 import { parse } from 'partial-json'
 import {
   tokenUsageSchema,
@@ -23,8 +22,8 @@ export function readDraft(raw: string): Draft {
     const obj = parse(raw)
     if (!obj || typeof obj !== 'object') return fallback
     for (const [key, file] of [
-      ['js', obj.html === reactRoot ? 'src/App.tsx' : 'app.js'],
-      ['css', obj.html === reactRoot ? 'src/App.css' : 'style.css'],
+      ['js', !obj.html ? 'src/App.tsx' : 'app.js'],
+      ['css', !obj.html ? 'src/App.css' : 'style.css'],
       ['html', 'index.html'],
       ['summary', '应用说明'],
       ['title', '应用名称'],

@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { reactRoot, isReactArtifact } from '@/core/react-format'
 import OpenAI from 'openai'
 import { zodTextFormat } from 'openai/helpers/zod'
@@ -26,9 +25,9 @@ const legacyInstructions = `你为 Mori 网页工作台编写可直接操作的�
 - 直接使用已注入的全局 api。api.records 是当前数组，每条记录有宿主分配的字符串 id。仅在用户操作时写入。await api.add(values) 必须传全部 fields 的值，不能传 id。await api.update(id, patch) 只传非空变更字段。await api.remove(id) 删除指定记录。每次成功均返回完整新数组并自动替换 api.records。若仅有 name 字段，添加按钮的异步事件中可写 await api.add({name:input.value.trim()})，然后重新读取 api.records 渲染。处理异步失败。初始空数组应展示空状态，不要自动插入样例记录。
 - 用简洁代码优先实现核心交互，复用样式和渲染函数，不生成冗长注释、重复标记或大段静态数据。完整 JSON 目标 2500 tokens 以内，最多 24 KiB。`
 
-const reactSchema = artifactSchema.extend({ html: z.enum([reactRoot]) })
+const reactSchema = artifactSchema.omit({ html: true })
 const reactInstructions = `你在 Mori 里为用户实现一份可交互的 Vite + React 19 + TypeScript 应用。脚手架、存储模块和 main.tsx 已提供。
-输出完整产物。html 固定为 ${reactRoot}。css 为完整的 src/App.css，main.tsx 自动加载。js 为完整的 src/App.tsx 文件源码（多行、缩进、可读、无 Markdown）。
+输出完整产物。无需生成 HTML 入口。css 为完整的 src/App.css，main.tsx 自动加载。js 为完整的 src/App.tsx 文件源码（多行、缩进、可读、无 Markdown）。
 - 必须使用 JSX、函数组件和 React 状态。默认导出 App。按业务拆分有清晰职责的子组件和计算函数，明确 props 和事件的类型。禁止用字符串拼接 HTML、dangerouslySetInnerHTML、手动操作 DOM 或挂载根节点。
 - 仅可 import React 及 hooks from 'react' 与 import { api, type Row } from './storage'。禁止第三方库、外部资源、网络、表单导航、弹窗、iframe、动态加载、eval、浏览器存储以及索取敏感信息。
 - fields 声明所有业务字段。key 是最长 48 的英文字母开头标识符，不含 id、constructor、prototype。type 仅 string、number、boolean，unit 是单位或空串，货币存安全整数分，unit 为分。Row 已包含精确字段类型和自动生成的字符串 id。无需存储时 fields 为 []。
@@ -107,7 +106,7 @@ async function readCompletion(
   throw new ModelError('no_output', '生成连接已中断，请重试。')
 }
 
-function readArtifact(response: ModelResponse) {
+function readArtifact(response: ModelResponse, react: boolean) {
   if (response.status === 'incomplete')
     throw new ModelError('incomplete', '生成未完成，请精简需求后再试。')
   const messages = (response.output ?? []).filter(
@@ -130,7 +129,8 @@ function readArtifact(response: ModelResponse) {
     .join('')
   if (!text) throw new ModelError('no_output', '模型没有返回可用的网页代码，请重试。')
   try {
-    return checkOutput(JSON.parse(text))
+    const parsed = JSON.parse(text)
+    return checkOutput(react ? { ...reactSchema.parse(parsed), html: reactRoot } : parsed)
   } catch (error) {
     if (error instanceof ModelError) throw error
     throw new ModelError('invalid_output', '生成的页面或字段未通过检查，请精简需求后重试。')
@@ -210,7 +210,7 @@ export async function generate(
       inputTokens: response.usage?.input_tokens,
       outputTokens: response.usage?.output_tokens,
     }).data
-    const result = readArtifact(response)
+    const result = readArtifact(response, react)
     if (react !== isReactArtifact(result))
       throw new ModelError('invalid_output', '模型未按项目格式返回代码，请重试。')
     return { artifact: react ? await formatReact(result) : result, usage }
