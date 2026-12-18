@@ -1,14 +1,16 @@
 # Mori · 应用工作台
 
-**[在线试用](https://mori-studio-ai.netlify.app/)**　·　[源码仓库](https://github.com/missingfrontteethHuang/mori-studio)　·　[项目设计与验收](./docs/项目说明与验收.md)
+**[在线试用](https://mori-studio-ai.onrender.com/)**　·　[源码仓库](https://github.com/missingfrontteethHuang/mori-studio)　·　[项目设计与验收](./docs/项目说明与验收.md)
 
 用中文描述一个小工具，在预览里录入数据，再用对话或点选修改。每次成功修改都会保存一份代码快照。切回旧版时，已经录入的业务记录会保留。
+
+在线版部署于 Render 免费实例。闲置后首次打开可能需要约一分钟。如果希望立即试用，可打开[静态备用站](https://missingfrontteethhuang.github.io/mori-studio/)，支持示例与本地规则。不同站点的本机项目互相独立。
 
 ### 先试一局
 
 首页点击「体验 AI 生成示例 · 羽毛球积分榜」。系统会在当前浏览器创建一份含两版源码和三名虚构选手的副本，可以直接加分、对比 V1 和 V2、回退并刷新。示例复用两次真实模型输出，打开示例不消耗模型额度。
 
-要试一次全新生成，回到首页，选择模型并输入「做一个中文读书进度工具，能添加书名、总页数、已读页数，按阅读进度排序」。录入两本书，继续输入「顶部增加已读完本数，高亮已读完的书」。生成可能需要一分钟以上，可随时停止。模型额度用尽时，示例和本地规则仍然可用。
+要试一次全新生成，在在线版选择模型，输入「做一个今日专注计数器，初始为 0，点击完成一次就加一，刷新后保留次数」。点两次后继续输入「每次按 25 分钟计算，在次数下方显示累计专注分钟数」。检查是否显示 50 分钟，再点一次应为 75 分钟。[查看实测截图](./docs/focus.png)。生成可能需要一分钟以上，可随时停止。模型额度用尽时，示例和本地规则仍然可用。
 
 ![线上模型生成的羽毛球积分榜，追问增加总分和领先者并保留三位选手](./docs/live.png)
 
@@ -80,9 +82,16 @@ python3 -m venv .venv
 | `OPENAI_API_KEY` | 未设置时关闭 AI 模式 |
 | `OPENAI_MODEL` | 默认值 `gpt-6.2-sol`。请按账户权限选择支持 Responses API、流式传输和结构化输出的模型 |
 | `OPENAI_BASE_URL` | 可选，仅使用受信任且支持相同协议的服务端地址 |
-| `UPSTASH_REDIS_REST_URL`、`UPSTASH_REDIS_REST_TOKEN`、`RATE_LIMIT_SALT` | 普通 Node.js 公网部署的共享限流配置。Netlify 函数只需要 RATE_LIMIT_SALT。盐值可用 `openssl rand -hex 32` 生成 |
+| `MORI_PUBLIC_ORIGIN` | 仅单进程 Linux 部署使用，填完整 HTTPS 来源，如 `https://example.com`，不含路径、端口和尾斜杠。其他部署请省略此变量 |
+| `UPSTASH_REDIS_REST_URL`、`UPSTASH_REDIS_REST_TOKEN`、`RATE_LIMIT_SALT` | 多实例 Node.js 公网部署的共享限流配置。Netlify 函数只需要 RATE_LIMIT_SALT。盐值可用 `openssl rand -hex 32` 生成 |
 
 ### 部署方式
+
+- **Render 单实例（当前在线版）** 使用 Node.js 22，构建命令为 `npm ci --include=dev && npm run build`。服务端设置模型和供应商地址，密钥写入 Render Secret File `mori.env` 中的 OPENAI_API_KEY。启动命令见下方。此模式要求 HTTPS 代理保留原始 Host，单进程运行，支持 SSE。免费实例休眠或重新部署可能清空临时磁盘。
+
+```sh
+MORI_PUBLIC_ORIGIN="$RENDER_EXTERNAL_URL" node --env-file=/etc/secrets/mori.env node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port "$PORT"
+```
 
 - **Netlify** 使用 [netlify.toml](./netlify.toml) 构建静态前端，两个原生函数提供生成入口和后台任务。为生产环境配置 OPENAI_API_KEY、OPENAI_MODEL、可选的 OPENAI_BASE_URL，以及独立随机的 RATE_LIMIT_SALT。密钥和盐值设为私密变量。先用 Netlify CLI 登录并关联自己的站点，再运行下列命令。此路径以 Netlify Blobs 做强一致条件写入，无需 Redis。
 - **普通 Node.js 或 Vercel** 直接使用 Next.js App Router 和同域 /api/generate。支持 SSE 与 JSON，推荐允许单次请求 180 秒。公网使用 Upstash Redis 做原子限流。代理须正确处理 Host、HTTPS 和流式响应。
@@ -95,7 +104,7 @@ netlify deploy --prod --no-build --dir=dist-static --functions=netlify/functions
 
 模型配置齐全时新项目默认使用 AI。GET /api/generate 只检查配置是否存在。Netlify 入口校验同源、请求和配额，返回 202，客户端每两秒持任务编号查询进度。后台验签、去重后请求模型，约每三秒更新代码草稿，完成结果取走即删除。无人领取的结果正常情况下在完成约一分钟后清理。任务异常退出时清理可能延迟。取消会尝试停止上游，已产生的用量可能计费。
 
-生产站点每 IP 每 10 分钟固定窗口最多 6 次，全站每 UTC 自然日最多 30 次，自动修复也计次。Netlify 和 Vercel 使用平台提供的 IP 做 HMAC 摘要，其他公网主机共用一个短窗口。本机使用进程内计数，每日上限 60 次。限流服务异常时暂停付费调用。次数限制无法保证金额上限，需在供应商设置预算。
+Render 单实例全站共享每 10 分钟固定窗口 6 次、每 UTC 自然日 30 次的限额。自动修复也计次。计数保存在私有临时目录，同一磁盘上的进程重启可保留，更换容器会重置。多实例部署须改用共享限流。Netlify 和 Vercel 使用平台提供的 IP 做 HMAC 摘要，短窗口按 IP 计数，其他公网主机共用一个短窗口。本机使用进程内计数，每日上限 60 次。限流服务异常时暂停付费调用。次数限制无法保证金额上限，需在供应商设置预算。
 
 ## 代码导览
 
