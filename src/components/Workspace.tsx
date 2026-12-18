@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import {
   Code2,
-  MousePointer2,
   Download,
   GitCompareArrows,
   Eye,
@@ -24,18 +23,25 @@ import type { Studio } from '@/browser/use-studio'
 import dynamic from 'next/dynamic'
 import { Progress, RunSummary } from './Progress'
 import { Composer, ErrorNotice } from './Composer'
+import { isReactArtifact } from '@/core/react-format'
+import { reactProject } from '@/core/react-project'
+import { VisualTools, EditGuidance } from './VisualTools'
 
 const Compare = dynamic(() => import('./Compare'), {
   loading: () => <p className="empty">正在对比版本…</p>,
 })
-const tabs = { html: 'app.html', css: 'app.css', js: 'app.js' }
+
 function Code({ artifact }: { artifact: Artifact }) {
-  const [file, select] = useState<keyof typeof tabs>('html')
+  const files: Record<string, string> = isReactArtifact(artifact)
+    ? reactProject(artifact)
+    : { 'app.html': artifact.html, 'app.css': artifact.css, 'app.js': artifact.js }
+  const [selected, select] = useState(Object.keys(files)[0])
+  const file = selected in files ? selected : Object.keys(files)[0]
   const [label, setLabel] = useState('复制')
   const block = useRef<HTMLElement>(null)
   async function copy() {
     try {
-      await navigator.clipboard.writeText(artifact[file])
+      await navigator.clipboard.writeText(files[file])
       setLabel('已复制')
     } catch {
       const sel = window.getSelection()
@@ -47,19 +53,21 @@ function Code({ artifact }: { artifact: Artifact }) {
   return (
     <div className="source">
       <div className="files">
-        {(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => (
-          <button key={key} className={file === key ? 'selected' : ''} onClick={() => select(key)}>
-            <FileCode2 size={14} />
-            {tabs[key]}
-          </button>
-        ))}
+        <div className="file-list">
+          {Object.keys(files).map((key) => (
+            <button key={key} className={file === key ? 'selected' : ''} onClick={() => select(key)}>
+              <FileCode2 size={14} />
+              {key.replace(/^src\//, '')}
+            </button>
+          ))}
+        </div>
         <button className="copy" aria-label={label} onClick={copy}>
           {label === '已复制' ? <Check size={15} /> : <Copy size={15} />}
           <span>{label}</span>
         </button>
       </div>
       <pre key={file}>
-        <code ref={block}>{artifact[file] || '此文件为空'}</code>
+        <code ref={block}>{files[file] || '此文件为空'}</code>
       </pre>
     </div>
   )
@@ -98,9 +106,13 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
   }
   const [phone, setPhone] = useState(false)
   const [zoom, setZoom] = useState(false)
-  useEffect(() => {
-    if (s.target) setZoom(false)
-  }, [s.target])
+  function editInChat() {
+    setZoom(false)
+    if (window.matchMedia('(max-width:740px)').matches) s.setScreen('chat')
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLTextAreaElement>('.bottom-chat textarea')?.focus(),
+    )
+  }
   const log = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
@@ -111,11 +123,11 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
   }, [p?.id])
   useEffect(() => {
     const exit = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setZoom(false)
+      if (e.key === 'Escape' && !s.inspecting && !s.target) setZoom(false)
     }
     window.addEventListener('keydown', exit)
     return () => window.removeEventListener('keydown', exit)
-  }, [])
+  }, [s.inspecting, s.target])
   const code = s.screen === 'code'
   const canCompare = p && p.versions.length > 1
   const tabsCompare = canCompare && (
@@ -248,18 +260,6 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
           </div>
           <div className="tools">
             {!code && !compare && (
-              <button
-                className={'inspect-tool ' + (s.inspecting ? 'picking' : '')}
-                aria-pressed={s.inspecting}
-                disabled={!!s.stage}
-                title={s.inspecting ? '取消选择' : '选择元素'}
-                onClick={() => s.inspect(!s.inspecting)}
-              >
-                <MousePointer2 size={16} />
-                <span>{s.inspecting ? '取消选择' : '选择元素'}</span>
-              </button>
-            )}
-            {!code && !compare && (
               <>
                 <button
                   className={!phone ? 'lit' : ''}
@@ -293,7 +293,11 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
               onClick={download}
               disabled={exporting}
               aria-label="导出应用"
-              title="下载可独立运行的 ZIP，不包含业务记录"
+              title={
+                v && isReactArtifact(v.artifact)
+                  ? '导出 Vite + React 工程，解压后执行 npm install 和 npm run dev'
+                  : '下载可独立运行的 ZIP，不包含业务记录'
+              }
             >
               {downloaded ? <Check size={16} /> : <Download size={16} />}
               <span>{downloaded ? '已生成 ZIP' : exporting ? '打包中' : '导出应用'}</span>
@@ -307,28 +311,27 @@ export function Workspace({ studio: s, history }: { studio: Studio; history: () 
             </button>
           </div>
         </div>
-        {s.inspecting && (
-          <div className="inspect-note">
-            <MousePointer2 size={13} />
-            点选要修改的元素，按 Esc 取消
-          </div>
-        )}
         <div className={'canvas ' + (phone ? 'phone ' : '') + (code || compare ? 'invisible' : '')}>
           <div className="viewport" ref={s.host} />
+          {v && !code && !compare && <VisualTools key={v.id} studio={s} editInChat={editInChat} />}
         </div>
         {compare && canCompare && v && <Compare key={v.id} project={p} version={v} />}
         {code && v && <Code artifact={v.artifact} />}
-        {p && (
-          <div className="status">
-            <span>
-              <i />
-              {s.memory ? '内存模式 · 刷新后丢失' : s.saving ? '正在保存' : '已保存到本机'}
-            </span>
-            <span>
-              V{p.versions.indexOf(v!) + 1} · {p.records.length} 条记录
-            </span>
-          </div>
-        )}
+        {p &&
+          (s.inspecting ? (
+            <EditGuidance studio={s} />
+          ) : (
+            <div className="status">
+              <span>
+                <i />
+                {s.memory ? '内存模式 · 刷新后丢失' : s.saving ? '正在保存' : '已保存到本机'}
+              </span>
+              <span>
+                {isReactArtifact(v!.artifact) && 'React · '}V{p.versions.indexOf(v!) + 1} ·{' '}
+                {p.records.length} 条记录
+              </span>
+            </div>
+          ))}
       </section>
     </main>
   )

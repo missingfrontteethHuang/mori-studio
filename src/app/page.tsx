@@ -86,14 +86,19 @@ export default function Page() {
               </svg>
             </span>
           </h1>
-          <p>用一句话描述，生成可以直接使用的小工具</p>
+          <p>用一句话生成应用，在预览里直接编辑组件和文字</p>
           <Composer studio={s} />
           <Progress studio={s} />
           <ErrorNotice studio={s} />
           {!s.stage && (
-            <button className="try-example" disabled={!s.ready} onClick={s.openExample}>
-              <CirclePlay size={16} /> 体验 AI 生成示例 · 羽毛球积分榜 <ArrowUpRight size={14} />
-            </button>
+            <div className="example-row">
+              <button className="try-example" disabled={!s.ready} onClick={() => s.openExample('trip')}>
+                <Layers size={16} /> 体验 React 编辑 · 旅伴分账 <ArrowUpRight size={14} />
+              </button>
+              <button className="try-example" disabled={!s.ready} onClick={() => s.openExample()}>
+                <CirclePlay size={16} /> 体验 AI 生成示例 · 羽毛球积分榜 <ArrowUpRight size={14} />
+              </button>
+            </div>
           )}
           {s.memory && <p className="memory">浏览器存储不可用，刷新后将丢失记录。</p>}
         </main>
@@ -118,13 +123,14 @@ export default function Page() {
               <h3>从一句话开始</h3>
               <p>选择一个示例，或直接输入需求，按回车生成。用 Shift + 回车换行。</p>
               <p>
-                首页的羽毛球积分榜来自两次实际生成。点击即可创建带三名虚构选手的示例副本，无需等待模型。
+                「旅伴分账」是可直接编辑的 React 模板。「羽毛球积分榜」保留旧版 AI
+                生成的两份快照。打开示例均不调用模型。
               </p>
               <h3>选择生成方式</h3>
               <p>
                 本地规则支持旅行分账、记账、清单、习惯打卡和计时器。可继续修改标题、主色或增添筛选等功能。
                 {s.service.enabled
-                  ? '切到 AI 模型后，需求与当前代码将发送给模型服务，支持更自由的创作。'
+                  ? 'AI 新项目使用 Vite + React + TypeScript。需求与当前代码将发送给模型服务，旧项目沿用原格式。'
                   : 'AI 模式需先在服务端配置模型和访问权限。'}
               </p>
               <h3>带着记录继续改</h3>
@@ -133,9 +139,12 @@ export default function Page() {
               </p>
               <h3>点选修改与导出</h3>
               <p>
-                点「选择元素」后，点选预览里的按钮，再输入「背景改成蓝色，白字，圆角
-                16px」。用「对比」查看实际变化。点「导出应用」可下载当前版本的源码 ZIP，解压后打开
-                index.html，无需安装依赖。导出不附带项目记录。
+                点底部「编辑组件」，选择按钮等元素调整颜色、字号、粗细和圆角，也可在对话中描述修改。点「修改文字」后直接点击静态文案，回车保存，Esc
+                取消。动态数字与记录请在应用内修改。两种直接编辑都不消耗模型额度。
+              </p>
+              <p>
+                「代码」可浏览项目文件。「导出应用」下载不含记录的源码 ZIP。React 工程解压后执行 npm
+                install 和 npm run dev。旧版或本地规则项目解压后直接打开 index.html。
               </p>
               <h3>数据留在哪里？</h3>
               <p>

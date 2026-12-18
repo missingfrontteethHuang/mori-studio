@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { structuredPatch } from 'diff'
 import type { Project, Version } from '@/core/contracts'
+import { isReactArtifact } from '@/core/react-format'
 import { FileDiff } from 'lucide-react'
 
 export default function Compare({ project, version }: { project: Project; version: Version }) {
@@ -15,7 +16,9 @@ export default function Compare({ project, version }: { project: Project; versio
       const before = source(base),
         after = source(version)
       if (before === after) return []
-      const name = { html: 'app.html', css: 'app.css', js: 'app.js', fields: '字段定义' }[key]
+      const name = isReactArtifact(version.artifact)
+        ? { html: 'index.html', css: 'src/App.css', js: 'src/App.tsx', fields: '字段定义' }[key]
+        : { html: 'app.html', css: 'app.css', js: 'app.js', fields: '字段定义' }[key]
       const patch = structuredPatch(name, name, before, after, undefined, undefined, {
         context: 2,
         maxEditLength: 2000,

@@ -19,15 +19,7 @@ function counter({ prompt, repair }) {
     title: '计数器',
     summary: reset ? '修复了启动错误，新增清零按钮。' : '点击加一，计数自动保存在此浏览器。',
     fields: [{ key: 'count', type: 'number', unit: '次' }],
-    html: `<main>
-  <small>本地模拟 · 流式验收</small>
-  <h1>计数器</h1>
-  <output id="count" aria-live="polite">0</output>
-  <form id="counter">
-    <button id="plus" type="submit">加一</button>
-    ${reset ? '<button id="reset" type="button">清零</button>' : ''}
-  </form>
-</main>`,
+    html: '<div id="root" data-mori-react="1"></div>',
     css: `body { font: 16px system-ui; text-align: center; color: #2a2754; background: #f6f5ff }
 main { margin: 12vh auto 0; padding: 24px }
 small { color: #6e678e }
@@ -36,20 +28,25 @@ output { display: block; font: bold 80px/1.5 system-ui; font-variant-numeric: ta
 button { margin: 4px; border: 0; border-radius: 12px; padding: 12px 26px; background: #6043c9; color: white; font: inherit; cursor: pointer }
 #reset { background: #e8e3fc; color: #36257e }`,
     js: fails
-      ? 'throw new Error("模拟启动失败")'
-      : `const output = document.querySelector('#count')
-output.value = api.records[0]?.count ?? 0
-async function save(count) {
-  const first = api.records[0]
-  if (first) await api.update(first.id, {count})
-  else await api.add({count})
-  output.value = api.records[0].count
-}
-document.querySelector('#counter').addEventListener('submit', e => {
-  e.preventDefault()
-  save(Number(output.value) + 1)
-})
-${reset ? "document.querySelector('#reset').addEventListener('click', () => save(0))" : ''}`,
+      ? 'export default function App(){ throw new Error("模拟启动失败") }'
+      : `import { useState } from 'react'
+import { api } from './storage'
+export default function App() {
+  const [rows, setRows] = useState(api.records)
+  const count = rows[0]?.count ?? 0
+  async function save(count: number) {
+    setRows(await (rows[0] ? api.update(rows[0].id,{count}) : api.add({count})))
+  }
+  return <main>
+    <small>本地模拟 · 流式验收</small>
+    <h1>计数器</h1>
+    <output id="count" aria-live="polite">{count}</output>
+    <form id="counter" onSubmit={e=>{e.preventDefault();void save(count+1)}}>
+      <button id="plus" type="submit">加一</button>
+      ${reset ? '<button id="reset" type="button" onClick={()=>save(0)}>清零</button>' : ''}
+    </form>
+  </main>
+}`,
   }
 }
 

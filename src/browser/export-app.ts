@@ -1,10 +1,18 @@
 import { strToU8, zipSync } from 'fflate'
 import type { Artifact } from '@/core/contracts'
 import { guide, indexHtml, refreshScript, runtimeSource } from '@/core/export-runtime'
+import { isReactArtifact } from '@/core/react-format'
+import { reactProject } from '@/core/react-project'
 import { loader } from './sandbox'
 
 export function buildAppArchive(artifact: Artifact): Uint8Array {
   // The export is deliberately independent of the current project, records and chat.
+  if (isReactArtifact(artifact)) {
+    const files = reactProject(artifact, crypto.randomUUID())
+    return zipSync(
+      Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)])),
+    )
+  }
   const { title, html, css, js } = artifact
   const config = {
     title,

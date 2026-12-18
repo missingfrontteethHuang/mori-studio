@@ -53,7 +53,7 @@ def travel(page):
     expect(frame.locator('.compose')).to_have_css(
         'grid-template-columns', re.compile(r'^[0-9.]+px [0-9.]+px$'))
     assert frame.locator('body').evaluate('el => el.scrollWidth <= el.clientWidth')
-    button(page, '选择元素').click()
+    button(page, '编辑组件').click()
     button(page, '对话').click()  # Leaving selection mode must re-enable submission.
     prompt = page.get_by_label('描述修改需求')
     prompt.fill('显示结算建议，列出谁该转给谁')
@@ -65,9 +65,10 @@ def travel(page):
     expect(frame.locator('#transfers li')).to_have_count(1)
     button(frame, '撤销结清 小齐 → 小林').click()
     expect(frame.locator('#transfers li')).to_have_count(2)
-    button(page, '选择元素').click()
+    button(page, '编辑组件').click()
     heading = frame.get_by_role('heading', name='结算建议')
     heading.click()
+    button(page, '在对话中修改').click()
     expect(page.get_by_text('已选择 h2')).to_be_visible()
     prompt.fill('文字改成深蓝色，字号 22px，加粗')
     button(page, '提交修改').click()

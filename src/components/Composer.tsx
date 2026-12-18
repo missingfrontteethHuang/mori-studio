@@ -59,8 +59,8 @@ export function Composer({ studio: s, small = false }: { studio: Studio; small?:
     input.current?.focus()
   }
   useEffect(() => {
-    if (small && s.target) input.current?.focus()
-  }, [s.target, small])
+    if (small && s.target && s.screen === 'chat') input.current?.focus()
+  }, [s.target, small, s.screen])
   const busy = !!s.stage
   const canCancel = busy && s.stage !== '正在保存'
   return (
@@ -133,7 +133,7 @@ export function Composer({ studio: s, small = false }: { studio: Studio; small?:
                     {s.service.model || 'AI 模型'}
                     <small>
                       {s.service.enabled
-                        ? '需求和当前代码将发送给模型服务。'
+                        ? '生成 React + TypeScript 工程。需求和代码将发送给模型服务。'
                         : s.service.reason || '正在检查服务…'}
                     </small>
                   </span>

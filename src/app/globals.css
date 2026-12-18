@@ -1263,3 +1263,31 @@ dialog p {
     display: none;
   }
 }
+.example-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin: 18px auto 0;
+}
+.example-row .try-example {
+  margin: 0;
+}
+.file-list {
+  display: flex;
+  flex: 1;
+  overflow-x: auto;
+  gap: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #526d61 transparent;
+}
+.file-list button {
+  white-space: nowrap;
+  flex: none;
+}
+.files {
+  min-width: 0;
+}
+.files .copy {
+  flex: none;
+}

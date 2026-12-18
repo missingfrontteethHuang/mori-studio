@@ -27,6 +27,7 @@ try {
     'package.json',
     'tsconfig.json',
     'public/mori.svg',
+    'public/mori-react.js',
     'public/valley.webp',
     'src/app/globals.css',
     'src/app/layout.tsx',

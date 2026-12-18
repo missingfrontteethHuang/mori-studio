@@ -1,5 +1,9 @@
 import type { Artifact, ElementTarget, Row } from '@/core/contracts'
 import { isElementTarget } from '@/core/target-edit'
+import { isReactArtifact } from '@/core/react-format'
+import { z } from 'zod'
+import { editInlineText } from './inline-edit'
+import { compileReact, RuntimeLoadError } from './compile-react'
 import { changeRecords } from './records'
 
 const messages = {
@@ -19,10 +23,22 @@ export class SandboxError extends Error {
   }
 }
 
+const swatch = z.string().regex(/^(?:#[\da-f]{6}|transparent)$/i)
+const selectionStyle = z.object({
+  color: swatch,
+  background: swatch,
+  size: z.number().int().min(1).max(2048),
+  radius: z.number().int().min(0).max(1000000),
+  bold: z.boolean(),
+  bottomHalf: z.boolean().optional(),
+})
+export type SelectionStyle = z.infer<typeof selectionStyle>
+type EditMode = 'component' | 'text'
 export type Sandbox = {
   activate: () => void
   freeze: (value: boolean) => void
-  inspect: (enabled: boolean) => void
+  inspect: (enabled: boolean, mode?: EditMode) => void
+  preview: (css: string) => void
   destroy: () => void
 }
 
@@ -90,10 +106,15 @@ export function loader(
     })
     Object.defineProperty(window, "api", {value:api})
     const staticIds = new WeakMap()
+    const staticText = new WeakMap()
     const highlight = document.createElement("style")
+    const style = document.createElement("style")
+    let originalCss, react
     let inspecting = false
+    let editor
     function targetAt(element) {
       if (!(element instanceof Element)) return null
+      if (inspecting === "component") element = element.closest("button,[role=button]") || element
       const svg = element.closest("svg")
       if (svg) element = svg.closest("button, a, label, [role=button]") || svg.parentElement
       if (!element || element === document.body || !document.body.contains(element)) return null
@@ -118,30 +139,141 @@ export function loader(
     }
     function paint(target) {
       if (!inspecting && !target) { highlight.remove(); return }
-      highlight.textContent = (inspecting ? "*{cursor:crosshair!important}" : "") +
+      const cursor = inspecting === "text" ? "text" : "crosshair"
+      highlight.textContent = (inspecting ? "*{cursor:" + cursor + "!important}" : "") +
         (target ? target.selector + "{outline:2px solid #6a50ed!important;outline-offset:2px!important;box-shadow:0 0 0 4px #775cf02b!important}" : "")
       if (!highlight.isConnected) document.head.append(highlight)
+    }
+    function color(value) {
+      const canvas = document.createElement("canvas")
+      const ctx = canvas.getContext("2d")
+      ctx.fillStyle = value
+      ctx.fillRect(0, 0, 1, 1)
+      const pixel = ctx.getImageData(0, 0, 1, 1).data
+      return pixel[3] ? "#" + Array.from(pixel.slice(0,3), n => n.toString(16).padStart(2, "0")).join("") : "transparent"
+    }
+    function selectionStyle(target) {
+      const element = document.querySelector(target.selector)
+      const css = getComputedStyle(element)
+      const box = element.getBoundingClientRect()
+      return {
+        color:color(css.color), background:color(css.backgroundColor),
+        size:Math.max(1, Math.round(parseFloat(css.fontSize))),
+        radius:Math.round(parseFloat(css.borderTopLeftRadius)) || 0,
+        bold:parseInt(css.fontWeight) >= 600,
+        bottomHalf:box.top + box.height / 2 > innerHeight / 2
+      }
     }
     function select(target) {
       inspecting = false
       paint(target)
-      port.postMessage({type:"selection", target})
+      if (!target) style.textContent = originalCss
+      port.postMessage({type:"selection", target, style:target ? selectionStyle(target) : null})
     }
-    addEventListener("pointerover", e => { if (inspecting) paint(targetAt(e.target)) }, true)
+    function labelAt(element) {
+      if (!(element instanceof Element) || element.closest("svg,input,select,textarea,option,[aria-hidden=true]")) return
+      const labels = [...element.childNodes].filter(n => n.nodeType === 3 && n.data.trim())
+      if (labels.length !== 1) return
+      const node = labels[0]
+      if (react) {
+        const source = element.getAttribute("data-mori-source")
+        if (source) return {source, node}
+      } else {
+        const saved = staticText.get(node)
+        if (saved && saved.before === node.data) return {source:saved.source, node}
+      }
+    }
+    // Keep the app's DOM intact, including React node identity and event handlers.
+    function beginEdit(target) {
+      const el = target && document.querySelector(target.selector)
+      const label = labelAt(el)
+      inspecting = false
+      paint(null)
+      if (!label) return port.postMessage({type:"text", result:"dynamic"})
+      const {source, node} = label
+      const before = node.data
+      const input = document.createElement("textarea")
+      input.setAttribute("aria-label","修改文字")
+      input.maxLength = 1000
+      input.rows = 1
+      input.value = before.trim()
+      const css = getComputedStyle(el)
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const position = () => {
+        const box = range.getBoundingClientRect()
+        const width = Math.max(32, Math.min(innerWidth - 16, Math.max(160, box.width + 28)))
+        const left = Math.max(8, Math.min(box.left - 9, innerWidth - width - 8))
+        input.style.width = width + "px"
+        input.style.left = left + "px"
+        input.style.height = "auto"
+        const height = Math.min(Math.max(32, input.scrollHeight + 2), innerHeight - 16)
+        input.style.height = height + "px"
+        input.style.top = Math.max(8, Math.min(box.top - 6, innerHeight - height - 8)) + "px"
+      }
+      input.style.cssText = "all:initial;position:fixed;box-sizing:border-box;z-index:2147483647;padding:5px 8px;outline:2px solid #6a50ed;border-radius:5px;box-shadow:0 3px 16px #12102b22;cursor:text;white-space:pre-wrap;overflow-wrap:anywhere;background:white;color:#192336;overflow:auto;resize:none"
+      input.style.fontFamily = css.fontFamily
+      input.style.fontSize = css.fontSize
+      input.style.fontWeight = css.fontWeight
+      input.style.lineHeight = css.lineHeight
+      document.body.append(input)
+      const finish = (save, notify = true) => {
+        if (!editor || editor.input !== input) return
+        editor = null
+        removeEventListener("scroll",position,true)
+        removeEventListener("resize",position)
+        input.remove()
+        if (!notify) return
+        if (!save || input.value === before.trim()) return port.postMessage({type:"text",result:"cancel"})
+        const value = before.match(/^\s*/)[0] + input.value + before.match(/\s*$/)[0]
+        port.postMessage({type:"text",result:"save",target,source,before,value})
+      }
+      editor = {input,finish}
+      addEventListener("scroll",position,true)
+      addEventListener("resize",position)
+      input.addEventListener("input",position)
+      input.addEventListener("blur",() => finish(true))
+      position()
+      input.focus({preventScroll:true})
+      input.select()
+    }
+    addEventListener("pointerover", e => {
+      if (inspecting) paint(inspecting === "text" && !labelAt(e.target) ? null : targetAt(e.target))
+    }, true)
     addEventListener("pointerout", e => { if (inspecting && !e.relatedTarget) paint(null) }, true)
     addEventListener("keydown", e => {
+      if (editor) {
+        e.stopImmediatePropagation()
+        if (!e.isComposing && (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey))) {
+          e.preventDefault()
+          editor.finish(e.key === "Enter")
+        }
+        return
+      }
       if (e.key !== "Escape" || (!inspecting && !highlight.isConnected)) return
       e.stopImmediatePropagation()
       e.preventDefault()
-      select(null)
+      if (inspecting === "text") {
+        inspecting = false
+        paint(null)
+        port.postMessage({type:"text",result:"cancel"})
+      } else select(null)
     }, true)
     for (const type of ["pointerdown","pointerup","mousedown","mouseup","click"]) {
       addEventListener(type, e => {
-        if (!inspecting) return
+        if (editor && e.target === editor.input) return
+        if (!inspecting && !editor) return
         e.preventDefault()
         e.stopImmediatePropagation()
+        if (editor) {
+          if (type === "click") editor.finish(true)
+          return
+        }
         const target = targetAt(e.target)
-        if (type === "click" || type === "pointerup" && e.target.matches?.(":disabled")) select(target)
+        if (type === "click" || type === "pointerup" && e.target.matches?.(":disabled")) {
+          if (inspecting === "text") beginEdit(target)
+          else select(target)
+        }
         else paint(target)
       }, true)
     }
@@ -157,22 +289,33 @@ export function loader(
       if (data.width > 0) document.documentElement.style.maxWidth = data.width + "px"
       if (data.type === "resize") return
       if (data.type === "inspect") {
-        inspecting = data.enabled
+        editor?.finish(false,false)
+        inspecting = data.enabled && data.mode
+        style.textContent = originalCss
         paint(null)
+        return
+      }
+      if (data.type === "preview") {
+        style.textContent = data.css || originalCss
         return
       }
       if (data.type === "init") {
         rows = data.records
+        react = data.react
         const template = document.createElement("template")
         template.innerHTML = data.html
+        if (!react && data.editable) {
+          const walker = document.createTreeWalker(template.content,NodeFilter.SHOW_TEXT)
+          let index = 0, node
+          while ((node = walker.nextNode())) staticText.set(node,{source:index++,before:node.data})
+        }
         clean(template.content)
         // Never include IDs derived from live records in a selection.
         for (const el of template.content.querySelectorAll("[id]")) {
           if (/^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(el.id)) staticIds.set(el, el.id)
         }
         document.body.append(template.content)
-        const style = document.createElement("style")
-        style.textContent = data.css
+        style.textContent = originalCss = data.css
         document.head.append(style)
         const script = document.createElement("script")
         script.nonce = nonce
@@ -200,14 +343,27 @@ export function loader(
 </script></body></html>`
 }
 
-export function createSandbox(
+export async function createSandbox(
   container: HTMLElement,
   artifact: Artifact,
   records: Row[],
   onSave: (records: Row[]) => Promise<void>,
   onError: (message: string) => void,
-  onSelect?: (target: ElementTarget | null) => void,
+  onSelect?: (target: ElementTarget | null, style?: SelectionStyle) => void,
+  onText?: (next: Artifact | null, error?: string) => void,
 ): Promise<Sandbox> {
+  const react = isReactArtifact(artifact)
+  const locations = new Set<string>()
+  let source = artifact.js
+  if (react) {
+    try {
+      source = await compileReact(artifact.js, locations)
+    } catch (error) {
+      if (error instanceof RuntimeLoadError || error instanceof SandboxError) throw error
+      const line = (error as { loc?: { line?: number } })?.loc?.line
+      throw new SandboxError('syntax', line || null)
+    }
+  }
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe')
     frame.title = artifact.title
@@ -223,7 +379,8 @@ export function createSandbox(
     })
     let phase: 'starting' | 'ready' | 'active' | 'destroyed' = 'starting'
     let frozen = false
-    let inspection = false
+    let inspection: EditMode | false = false
+    let editSession = 0
     let writes = Promise.resolve()
     const timeout = window.setTimeout(() => fail(new SandboxError('timeout')), 3000)
 
@@ -254,11 +411,29 @@ export function createSandbox(
     function writable() {
       return phase === 'active' && !frozen && frame.parentNode === container
     }
-    function inspect(enabled: boolean) {
+    function inspect(enabled: boolean, mode: EditMode = 'component') {
       if (phase === 'destroyed') return
-      inspection = enabled
-      port.postMessage({ type: 'inspect', enabled })
+      editSession++
+      inspection = enabled && mode
+      port.postMessage({ type: 'inspect', enabled, mode })
       if (enabled && writable()) frame.focus({ preventScroll: true })
+    }
+    function preview(css: string) {
+      if (writable() && inspection === 'component') port.postMessage({ type: 'preview', css })
+    }
+    async function finishText(data: { result: string }) {
+      const session = editSession
+      inspection = false
+      if (data.result === 'cancel') return onText?.(null)
+      if (data.result !== 'save')
+        return onText?.(null, '请选择静态文字。由数据生成的内容请在应用里修改。')
+      try {
+        const next = await editInlineText(artifact, data, locations)
+        if (session === editSession && writable()) onText?.(next)
+      } catch (e) {
+        if (session === editSession && writable())
+          onText?.(null, e instanceof Error ? e.message : '无法修改这段文字。')
+      }
     }
     function refuse(request: number) {
       port.postMessage({ request, error: '预览尚未就绪或正在切换版本。' })
@@ -285,11 +460,14 @@ export function createSandbox(
       } else if (data.type === 'ready' && phase === 'starting') {
         phase = 'ready'
         window.clearTimeout(timeout)
-        resolve({ activate, freeze, destroy, inspect })
-      } else if (data.type === 'selection' && inspection && writable()) {
+        resolve({ activate, freeze, destroy, inspect, preview })
+      } else if (data.type === 'text' && inspection === 'text' && writable()) {
+        void finishText(data)
+      } else if (data.type === 'selection' && inspection === 'component' && writable()) {
         const target = isElementTarget(data.target) ? data.target : null
-        inspection = !!target
-        onSelect?.(target && { selector: target.selector, tag: target.tag })
+        inspection = target ? 'component' : false
+        const style = selectionStyle.safeParse(data.style)
+        onSelect?.(target && { selector: target.selector, tag: target.tag }, style.data)
       } else if (data.type === 'write' && Number.isSafeInteger(data.request)) {
         if (!writable()) return refuse(data.request)
         // Validate against the last committed snapshot, including earlier writes in this queue.
@@ -299,8 +477,17 @@ export function createSandbox(
     frame.onload = () => {
       frame.onload = () => fail(new SandboxError('runtime'))
       frame.contentWindow?.postMessage(null, '*', [port2])
-      const { html, css, js } = artifact
-      port.postMessage({ type: 'init', html, css, js, records, width: container.clientWidth })
+      const { html, css } = artifact
+      port.postMessage({
+        type: 'init',
+        html,
+        css,
+        js: source,
+        records,
+        width: container.clientWidth,
+        react,
+        editable: !!onText,
+      })
     }
     frame.srcdoc = loader()
     observer.observe(container)

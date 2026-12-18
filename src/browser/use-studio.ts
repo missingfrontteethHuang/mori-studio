@@ -13,7 +13,8 @@ import {
 import { cloud, type Draft } from './stream'
 import { carryEdits, editTarget } from '@/core/target-edit'
 import type { ElementTarget, RunStep, Artifact } from '@/core/contracts'
-import { createSandbox, SandboxError, type Sandbox } from './sandbox'
+import { isReactArtifact } from '@/core/react-format'
+import { createSandbox, SandboxError, type Sandbox, type SelectionStyle } from './sandbox'
 import { projects, removeProject, saveProject } from './projects'
 
 type Service = { enabled: boolean; model: string | null; reason?: string }
@@ -47,24 +48,31 @@ export function useStudio() {
   const [screen, setScreen] = useState<'preview' | 'code' | 'chat' | 'compare'>('preview')
 
   const [inspecting, setInspecting] = useState(false)
+  const [inspectionMode, setInspectionMode] = useState<'component' | 'text'>('component')
+  const [selectionStyle, setSelectionStyle] = useState<SelectionStyle | null>(null)
   const [target, setTarget] = useState<ElementTarget | null>(null)
   const [steps, setSteps] = useState<RunStep[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
   const [building, setBuilding] = useState(false)
 
-  function inspect(enabled: boolean) {
-    active.current?.inspect(enabled)
+  function inspect(enabled: boolean, styleMode: 'component' | 'text' = 'component') {
+    active.current?.preview('')
+    active.current?.inspect(enabled, styleMode)
+    if (enabled) setError('')
+    setInspectionMode(styleMode)
+    setSelectionStyle(null)
     setInspecting(enabled)
     setTarget(null)
     if (enabled) setScreen('preview')
   }
-  function chooseTarget(picked: ElementTarget | null) {
+  function chooseTarget(picked: ElementTarget | null, style?: SelectionStyle) {
     if (job.current) return
+    setSelectionStyle(picked ? (style ?? null) : null)
     setTarget(picked)
     setInspecting(false)
     if (picked) {
       setError('')
-      setScreen(window.matchMedia('(max-width:740px)').matches ? 'chat' : 'preview')
+      setScreen('preview')
     }
   }
   useEffect(() => {
@@ -112,6 +120,12 @@ export function useStudio() {
       saveRecords,
       setError,
       chooseTarget,
+      (edited, reason) => {
+        if (job.current || current.current?.active !== version.id) return
+        inspect(false)
+        if (reason) setError(reason)
+        else if (edited) void saveVisual(edited, '修改文字', '直接修改预览文字')
+      },
     )
     try {
       signal.throwIfAborted()
@@ -121,6 +135,7 @@ export function useStudio() {
       else select(next)
       active.current?.destroy()
       setTarget(null)
+      setSelectionStyle(null)
       setInspecting(false)
       active.current = candidate
       candidate.activate()
@@ -156,9 +171,71 @@ export function useStudio() {
     active.current?.freeze(true)
     await writing.current
   }
+  // Visual changes are local revisions. Data writes and preview checks use the same
+  // transaction boundary as AI generations, without submitting the chat draft.
+  function saveVisual(artifact: Artifact, action: string, description: string, picked?: ElementTarget) {
+    const previous = current.current?.active
+    return task(async (signal) => {
+      const started = performance.now()
+      setStage('正在应用修改')
+      await freeze()
+      signal.throwIfAborted()
+      const p = current.current
+      if (!p || p.active !== previous) throw new Error('当前版本已变化，请重新点选。')
+      const version: Version = {
+        parent: p.active,
+        created: Date.now(),
+        id: id(),
+        mode: activeVersion(p).mode,
+        engine: '可视化编辑',
+        prompt: description,
+        artifact: validateArtifact(artifact),
+      }
+      const file =
+        action === '修改文字'
+          ? isReactArtifact(artifact)
+            ? 'src/App.tsx'
+            : 'app.html'
+          : isReactArtifact(artifact)
+            ? 'src/App.css'
+            : 'app.css'
+      await swap({ ...p, active: version.id, versions: [...p.versions, version] }, true, signal, () => {
+        version.log = {
+          elapsed: Math.round(performance.now() - started),
+          target: picked,
+          steps: [
+            { label: action, detail: file },
+            { label: '沙箱启动成功', detail: p.records.length + ' 条记录' },
+          ],
+        }
+      })
+    })
+  }
+  function previewStyle(input: string) {
+    const p = current.current
+    if (!target || !p || job.current) return
+    try {
+      const base = activeVersion(p).artifact
+      active.current?.preview(input ? editTarget(base, target, input).css : '')
+    } catch {
+      active.current?.preview('')
+    }
+  }
+  function applyStyle(input: string) {
+    const p = current.current
+    if (!p || !target || job.current) return
+    try {
+      const next = editTarget(activeVersion(p).artifact, target, input)
+      inspect(false)
+      void saveVisual(next, '编辑组件', input, target)
+    } catch (e) {
+      setError(errText(e))
+    }
+  }
   function generate() {
     const text = prompt.trim()
     if (!text || !ready || inspecting) return
+    active.current?.preview('')
     return task(async (signal) => {
       const start = current.current
       const base = start ? activeVersion(start).artifact : null
@@ -207,9 +284,9 @@ export function useStudio() {
         setDraft(null)
         const files = (
           [
-            ['html', 'HTML'],
-            ['css', 'CSS'],
-            ['js', 'JS'],
+            ['html', isReactArtifact(result) ? 'index.html' : 'HTML'],
+            ['css', isReactArtifact(result) ? 'App.css' : 'CSS'],
+            ['js', isReactArtifact(result) ? 'App.tsx' : 'JS'],
           ] as const
         )
           .filter(([key]) => result[key] !== base?.[key] && !!(result[key] || base?.[key]))
@@ -245,6 +322,7 @@ export function useStudio() {
         }
         try {
           await swap(next, true, signal, () => {
+            if (isReactArtifact(artifact)) note('编译 React 组件', 'Vite 模板 · TSX')
             note('沙箱启动成功', next.records.length + ' 条记录')
             version.log = {
               steps: [...log],
@@ -281,12 +359,14 @@ export function useStudio() {
       setMode(allowCloud ? activeVersion(next).mode : 'local')
     })
   }
-  function openExample() {
+  function openExample(kind: 'trip' | 'score' = 'score') {
     if (!ready || current.current) return
     return task(async (signal) => {
       setStage('正在打开示例')
-      const { showcase } = await import('@/core/showcase')
-      const sample = showcase()
+      const sample =
+        kind === 'trip'
+          ? (await import('@/core/trip-example')).tripExample()
+          : (await import('@/core/showcase')).showcase()
       await swap(sample, true, signal)
       setMode(service.enabled ? 'cloud' : 'local')
       setPrompt('')
@@ -365,6 +445,10 @@ export function useStudio() {
     steps,
     draft,
     inspect,
+    inspectionMode,
+    selectionStyle,
+    previewStyle,
+    applyStyle,
     inspecting,
     target,
   }
