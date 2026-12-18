@@ -48,6 +48,8 @@ const paths = [
   'docs/react-style.png',
   'docs/react-live.png',
   'docs/react-edited.png',
+  'docs/file-tree.png',
+  'docs/generating.png',
   'docs/项目说明与验收.md',
   'docs/workspace.png',
   'docs/phone.png',
@@ -99,7 +101,7 @@ if (process.argv.includes('--bundle')) {
 - [工作台使用说明](./mori/README.md) 介绍如何在 mori 目录执行 npm ci 和 npm run dev。
 - [项目说明与验收](./mori/docs/项目说明与验收.md) 包含产品设计、三版演示、实测记录和后续计划。
 - [独立分账应用](./travel/index.html) 可直接用 Chrome 打开。请保留整个 travel 目录。它由工作台本地规则生成，初次使用时账本为空。[应用说明](./travel/README.md) 包含源码修改方法。
-- [在线工作台](https://mori-studio-ai.onrender.com/) 支持模型生成。本地规则、羽毛球示例和配套模拟测试均无需密钥。
+- [在线工作台](https://mori-studio-ai.onrender.com/) 支持模型生成。今日专注、旅伴分账和本地规则均无需密钥。
 `
   const bundle = { 'Mori/README.md': strToU8(overview) }
   for (const [name, data] of Object.entries(source)) bundle['Mori/' + name] = data

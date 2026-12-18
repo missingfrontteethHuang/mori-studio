@@ -6,6 +6,12 @@
 
 在线版部署于 Render 免费实例。闲置后首次打开可能需要约一分钟。也可以打开[静态备用站](https://missingfrontteethhuang.github.io/mori-studio/)体验示例与本地规则。两个站点分别保存项目。
 
+## 先试生成结果
+
+[打开今日专注](https://mori-studio-ai.onrender.com/?example=focus) · [打开旅伴分账](https://mori-studio-ai.onrender.com/?example=trip)
+
+「今日专注」保留了 gpt-6.3-astra 实际生成的两个版本。打开时自动建立本地副本，包含两次示例记录。点击「完成一次」，累计时长从 50 变为 75 分钟。切回 V1，时长消失，次数仍为 3。再点击 V2 并刷新，75 分钟仍在。点击「代码」可展开 `src/components` 目录，打开进度环 `ProgressRing.tsx` 和统计卡 `StatsCard.tsx`。打开示例不会调用模型。
+
 ## 一分钟体验 React 可视化编辑
 
 在首页点击「体验 React 编辑 · 旅伴分账」。工作台会在当前浏览器创建一份独立的 React 模板副本，内含 4 位虚构成员和 7 笔消费。打开模板、直接编辑、版本切换和导出均无需模型额度。
@@ -23,7 +29,15 @@
 
 在[在线版](https://mori-studio-ai.onrender.com/)点击「新建项目」，选择模型并发送「做一个今日专注计数器，初始为 0，点击完成一次就加一，刷新后保留次数」。点两次后追问「每次按 25 分钟计算，在次数下方显示累计专注分钟数」。可检查是否显示 50 分钟，再点一次应为 75 分钟。
 
+提交需求后立刻进入独立项目地址。左侧显示流式进度，右侧预览就绪后自动显示应用。首次生成中途刷新，当前标签页会保留已提交的需求，可手动重试。项目地址中的编号只用于定位当前浏览器的项目。分享演示时请用上方的示例链接。
+
 新建 AI 项目采用 Vite + React + TypeScript。工作台提供固定的项目结构和存储模块，模型负责生成组件、样式与数据字段。选中组件后也可点「在对话中修改」，描述需要的交互变化。向模型发送请求会使用额度，可能等待一分钟以上，可随时停止。
+
+## 查看工程目录
+
+点击「代码」，左侧按目录查看或搜索文件，右侧可以切换、关闭标签，复制当前文件或切换行号。在手机上点左上角的侧栏图标展开目录。下图来自线上实际生成的「小账簿」，表单、支出明细和汇总各有独立的 TSX 文件。
+
+![小账簿的项目目录和 App.tsx](./docs/file-tree.png)
 
 ## 导出自己的 React 工程
 
@@ -34,7 +48,7 @@ npm install
 npm run dev
 ```
 
-- `src/App.tsx` 和 `src/App.css` 保存当前版本的组件和样式。项目还包括 React 入口、带字段类型和写入校验的存储模块、Vite 配置、TypeScript 配置和运行说明。
+- `src/App.tsx` 组装页面，`src/App.css` 引入样式。按实际需要生成 `components`、`hooks`、`lib` 和 `styles` 目录。项目还包括 React 入口、带字段类型和写入校验的存储模块、Vite 配置、TypeScript 配置和运行说明。
 - 运行 `npm run typecheck` 检查类型，运行 `npm run build` 打包到 `dist/`，通过 `npm run preview` 预览生产构建。浏览器预览不执行完整类型检查。
 - 独立应用首次启动时记录为空，写入自己的 localStorage。工作台的对话、版本历史和记录保留在原浏览器。独立工程运行在自己的站点，运行前请检查生成的代码。
 
@@ -49,11 +63,11 @@ npm run dev
 
 打开 [本地工作台](http://127.0.0.1:3000/)。如果端口已被占用，使用终端显示的地址。也可以运行 `npm run dev -- --port 3210` 指定端口。相同域名下的不同端口，以及 localhost 与 127.0.0.1，分别保存项目。
 
-开发和构建命令会自动运行 [React 预览运行库打包脚本](./scripts/build-react.mjs)。无密钥时可直接打开两份示例，或选择「本地规则」。选择需求快捷项后按 Enter 发送，Shift + Enter 换行。可从「我的项目」继续编辑。请使用虚构数据。
+开发和构建命令会自动运行 [React 预览运行库打包脚本](./scripts/build-react.mjs)。无密钥时可直接打开示例，或选择「本地规则」。选择需求快捷项后按 Enter 发送，Shift + Enter 换行。可从「我的项目」继续编辑。请使用虚构数据。
 
 ## 旧版示例与本地规则
 
-首页「体验 AI 生成示例 · 羽毛球积分榜」复用早期模型生成的两版代码。给小雨加一分，合计从 29 变为 30。切回 V1 时总分区消失，切回 V2 并刷新后合计仍为 30。打开此示例不会请求模型。
+首页「使用指南」里的「体验旧版 HTML 示例 · 羽毛球积分榜」复用早期模型生成的两版代码。给小雨加一分，合计从 29 变为 30。切回 V1 时总分区消失，切回 V2 并刷新后合计仍为 30。打开此示例不会请求模型。
 
 以下「旅行分账」是本地规则支持的空白账本，适合体验从零录入和追加功能。
 
@@ -143,7 +157,8 @@ Render 单实例全站共享每 10 分钟固定窗口 6 次、每 UTC 自然日 
 | [任务控制](./src/browser/use-studio.ts) 和 [流读取](./src/browser/stream.ts) | 不执行草稿。候选通过校验和沙箱试跑、完成保存后才切换。AI 启动错误最多触发一次修复。成功版本记录步骤及到沙箱就绪的耗时 |
 | [预览沙箱](./src/browser/sandbox.ts) 和 [写入校验](./src/browser/records.ts) | 仅允许脚本的 iframe、CSP、MessageChannel。页面用 `api.records` 读取记录副本，通过异步 `api.add/update/remove` 请求宿主写入 |
 | [存储](./src/browser/projects.ts) 和 [数据约定](./src/core/contracts.ts) | IndexedDB 按项目保存版本、当前指针及记录。写入和删除检查修订号。有记录时禁止改字段名、类型或单位 |
-| [React 编译](./src/browser/compile-react.ts) 和 [工程模板](./src/core/react-project.ts) | Babel 解析 TSX 并定位静态文字，Sucrase 转译预览代码。导出时将原始 TSX 和 CSS 置入基于 create-vite 的工程 |
+| [React 编译](./src/browser/compile-react.ts) 和 [工程模板](./src/core/react-project.ts) | Babel 解析 TSX 并定位静态文字，Sucrase 转译预览代码。根据 create-vite 模板生成工程 |
+| [模块拆分](./src/core/react-modules.ts) 和 [文件目录](./src/components/CodeExplorer.tsx) | 将支持的顶层声明拆成互相引用的源文件。按完整 CSS 规则拆分长样式表。查看、对比和下载使用同一份工程结构 |
 | [修改文字](./src/browser/inline-edit.ts)、[编辑组件](./src/components/VisualTools.tsx) 和 [样式处理](./src/core/target-edit.ts) | 对应源码位置替换静态文字，按元素位置预览并提交 CSS 修改 |
 | [版本对比](./src/components/Compare.tsx) 和 [导出](./src/browser/export-app.ts) | 逐文件展示源代码和字段变化，按项目类型生成 React 工程或旧版离线包 |
 
