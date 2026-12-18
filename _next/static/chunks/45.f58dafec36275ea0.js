@@ -1,4 +1,4 @@
-"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[938],{6938:(e,t,n)=>{n.d(t,{generateLocal:()=>y});let r={绿:"#174f42",蓝:"#214c83",紫:"#654596",青:"#126271",橙:"#a5461e",红:"#8f3542",粉:"#a44565",黄:"#efc767",黑:"#262720",白:"#ffffff",棕:"#73442d",灰:"#465560"},a=`<svg class="landscape" aria-hidden="true" viewBox="0 0 340 150" preserveAspectRatio="xMaxYMax meet">
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[45],{4045:(e,t,n)=>{n.d(t,{generateLocal:()=>y});let r={绿:"#174f42",蓝:"#214c83",紫:"#654596",青:"#126271",橙:"#a5461e",红:"#8f3542",粉:"#a44565",黄:"#efc767",黑:"#262720",白:"#ffffff",棕:"#73442d",灰:"#465560"},a=`<svg class="landscape" aria-hidden="true" viewBox="0 0 340 150" preserveAspectRatio="xMaxYMax meet">
       <circle cx="248" cy="58" r="30" fill="#ffab68"/>
       <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8">
         <path d="M164 39q5-1 9 4 1-5 7-7m7-11q4 0 7 4 1-5 6-5m-45 33q3-1 6 2 1-4 5-4"/>

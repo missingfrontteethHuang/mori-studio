@@ -1,4 +1,4 @@
-"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[335],{7335:(e,t,r)=>{r.d(t,{downloadApp:()=>c});var o=r(9891);let n=`<!doctype html>
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[252],{3252:(e,t,r)=>{r.d(t,{downloadApp:()=>l});var o=r(7518);let n=`<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -70,7 +70,7 @@ runtime.js 创建只允许执行脚本的沙箱，使用 MessageChannel 与应�
 三种写操作成功时均返回最新数组，并同步更新 api.records。失败时 Promise 会被拒绝。
 使用 addEventListener 绑定事件，使用 textContent 显示用户输入。脚本和样式请放进对应文件。
 请从 index.html 启动应用，避免直接在浏览器打开未检查的 HTML 片段。分享前请自行核对源码内容。
-`;var i=r(3871);function c(e){let t=new Blob([new Uint8Array(function(e){var t;let{title:r,html:c,css:d,js:l}=e,p={title:r,storageId:crypto.randomUUID(),fields:e.fields.map(({key:e,type:t,unit:r})=>({key:e,type:t,unit:r}))},m=btoa(String.fromCharCode(...(0,o._u)(JSON.stringify({...p,html:c,css:d,js:l}))));return(0,o.L)({"README.md":(0,o._u)(a),"index.html":(0,o._u)(n),"runtime.js":(0,o._u)((t=(0,i.wG)("NONCE_PLACEHOLDER"),String.raw`'use strict'
+`;var i=r(9392),c=r(3238),d=r(1328);function l(e){let t=new Blob([new Uint8Array(function(e){var t;if((0,i.Y)(e)){let t=(0,c.D)(e,crypto.randomUUID());return(0,o.L)(Object.fromEntries(Object.entries(t).map(([e,t])=>[e,(0,o._u)(t)])))}let{title:r,html:l,css:p,js:m}=e,f={title:r,storageId:crypto.randomUUID(),fields:e.fields.map(({key:e,type:t,unit:r})=>({key:e,type:t,unit:r}))},u=btoa(String.fromCharCode(...(0,o._u)(JSON.stringify({...f,html:l,css:p,js:m}))));return(0,o.L)({"README.md":(0,o._u)(a),"index.html":(0,o._u)(n),"runtime.js":(0,o._u)((t=(0,d.wG)("NONCE_PLACEHOLDER"),String.raw`'use strict'
 
 function notify(text) {
   const note = document.getElementById('notice')
@@ -187,5 +187,5 @@ try {
 } catch {
   notify('无法读取离线快照或本地记录，请检查文件是否完整。')
 }
-`)),"snapshot.js":(0,o._u)(`const snapshot = "${m}"
-`),"refresh.mjs":(0,o._u)(s),"src/app.html":(0,o._u)(c),"src/app.css":(0,o._u)(d),"src/app.js":(0,o._u)(l),"src/app.json":(0,o._u)(JSON.stringify(p,null,2)+"\n")})}(e))],{type:"application/zip"}),r=document.createElement("a"),c=e.title.normalize("NFKC").replace(/[^\p{L}\p{N} _-]+/gu,"").trim().slice(0,48);r.download=`mori-${c||"app"}.zip`,r.href=URL.createObjectURL(t),document.body.append(r);try{r.click()}finally{r.remove(),setTimeout(()=>URL.revokeObjectURL(r.href),3e4)}}}}]);
+`)),"snapshot.js":(0,o._u)(`const snapshot = "${u}"
+`),"refresh.mjs":(0,o._u)(s),"src/app.html":(0,o._u)(l),"src/app.css":(0,o._u)(p),"src/app.js":(0,o._u)(m),"src/app.json":(0,o._u)(JSON.stringify(f,null,2)+"\n")})}(e))],{type:"application/zip"}),r=document.createElement("a"),l=e.title.normalize("NFKC").replace(/[^\p{L}\p{N} _-]+/gu,"").trim().slice(0,48);r.download=`mori-${l||"app"}.zip`,r.href=URL.createObjectURL(t),document.body.append(r);try{r.click()}finally{r.remove(),setTimeout(()=>URL.revokeObjectURL(r.href),3e4)}}}}]);
