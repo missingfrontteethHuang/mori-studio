@@ -1,0 +1,39 @@
+{
+  "name": "mori-studio",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start",
+    "verify:stream": "node scripts/verify-stream.mjs",
+    "package": "node scripts/package.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build:netlify": "MORI_BASE_PATH='' node scripts/build-static.mjs",
+    "build:pages": "node scripts/build-static.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.14",
+    "@upstash/redis": "^1.41.1",
+    "diff": "^9.0.0",
+    "fflate": "^0.8.4",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
+    "openai": "^7.77.0",
+    "partial-json": "^0.1.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "fake-indexeddb": "^6.2.9",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,10 @@
+docs/
+deliverables/
+.env*.local
+.git/
+tests/
+.venv/
+test-results/
+dist-static/
+.netlify/
+private/
